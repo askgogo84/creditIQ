@@ -1,15 +1,30 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
+import { CARD_ISSUER_COMPARISON } from '@/lib/data/card-issuer-comparison';
 import { SEED_CARDS } from '@/lib/data/seed-cards';
+import { formatINRFull } from '@/lib/utils';
 import { DesignFooter } from '@/components/design/Footer';
 import { CardDetailClient } from './CardDetailClient';
 
 export async function generateStaticParams() {
-  return SEED_CARDS.map((c) => ({ slug: c.slug }));
+  const slugs = new Set(SEED_CARDS.map((card) => card.slug));
+  for (const terms of CARD_ISSUER_COMPARISON) {
+    slugs.add(terms.slug);
+    for (const alias of terms.catalogueAliases) slugs.add(alias);
+  }
+  return Array.from(slugs, (slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const card = SEED_CARDS.find((c) => c.slug === params.slug);
-  if (!card) return { title: 'Card not found | CreditIQ' };
+  if (!card) {
+    const terms = CARD_ISSUER_COMPARISON.find((entry) => entry.slug === params.slug);
+    if (!terms) return { title: 'Card not found | CreditIQ' };
+    return {
+      title: `${terms.name} | CreditIQ`,
+      description: `Issuer-published fees, rewards and waiver conditions for ${terms.name}.`,
+      alternates: { canonical: `https://creditiq.app/card/${terms.slug}` },
+    };
+  }
   const fee = card.annual_fee_inr === 0 ? 'zero annual fee' : `Rs.${card.annual_fee_inr} annual fee`;
   const desc = `${card.name} review -- ${card.best_for}. ${fee}, ${card.base_reward_rate}% base reward rate. Compare with other ${card.bank} credit cards on CreditIQ.`;
   return {
@@ -33,7 +48,42 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
 export default function CardDetailPage({ params }: { params: { slug: string } }) {
   const card = SEED_CARDS.find((c) => c.slug === params.slug);
-  if (!card) notFound();
+  if (!card) {
+    const alias = CARD_ISSUER_COMPARISON.find((entry) => entry.catalogueAliases.some((slug) => slug === params.slug));
+    if (alias) permanentRedirect(`/card/${alias.slug}`);
+    const terms = CARD_ISSUER_COMPARISON.find((entry) => entry.slug === params.slug);
+    if (!terms) notFound();
+
+    return (
+      <main className="page-fade">
+        <article className="mx-auto max-w-3xl space-y-6 px-5 py-12">
+          <header>
+            <h1 className="text-3xl font-bold">{terms.name}</h1>
+            <p>Issuer terms checked on <time dateTime={terms.lastVerified}>{terms.lastVerified}</time>.</p>
+          </header>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div><dt>Joining fee</dt><dd>{formatINRFull(terms.joiningFeeInr)} plus taxes</dd></div>
+            <div><dt>Renewal fee</dt><dd>{formatINRFull(terms.annualFeeInr)} plus taxes</dd></div>
+            <div><dt>Eligible spend for renewal waiver</dt><dd>{formatINRFull(terms.annualFeeWaiverSpendInr)}</dd></div>
+            <div><dt>Forex markup</dt><dd>{terms.forexMarkupPercent}%</dd></div>
+            <div><dt>Base rewards</dt><dd>{terms.baseEarn.points} {terms.rewardCurrency} per {formatINRFull(terms.baseEarn.perEligibleSpendInr)}</dd></div>
+          </dl>
+          <ul className="list-disc space-y-2 pl-5">
+            {terms.conditions.map((condition) => <li key={condition}>{condition}</li>)}
+          </ul>
+          <section>
+            <h2 className="text-xl font-semibold">Issuer sources</h2>
+            <ul className="space-y-2 break-words">
+              {[...new Set([terms.issuerProductUrl, ...terms.issuerSourceUrls])].map((url) => (
+                <li key={url}><a className="underline" href={url}>{url}</a></li>
+              ))}
+            </ul>
+          </section>
+        </article>
+        <DesignFooter />
+      </main>
+    );
+  }
 
   const annualFee = card.annual_fee_inr ?? 0;
   const category = Array.isArray((card as any).category)
