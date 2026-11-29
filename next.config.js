@@ -19,6 +19,11 @@ const nextConfig = {
         destination: '/card/:slug',
         permanent: true,
       },
+      {
+        source: '/card/hdfc-infinia-metal',
+        destination: '/card/hdfc-infinia',
+        permanent: true,
+      },
       // Front-door consolidation: /landing is the retired twin of the home page
       // (both render the same components/marketing/landing/* surface). 308 permanent
       // to the canonical home so there is one front door, not two. The unreachable

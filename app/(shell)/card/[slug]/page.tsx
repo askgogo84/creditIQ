@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { CARD_ISSUER_COMPARISON } from '@/lib/data/card-issuer-comparison';
 import { SEED_CARDS } from '@/lib/data/seed-cards';
 import { formatINRFull } from '@/lib/utils';
@@ -7,10 +7,7 @@ import { CardDetailClient } from './CardDetailClient';
 
 export async function generateStaticParams() {
   const slugs = new Set(SEED_CARDS.map((card) => card.slug));
-  for (const terms of CARD_ISSUER_COMPARISON) {
-    slugs.add(terms.slug);
-    for (const alias of terms.catalogueAliases) slugs.add(alias);
-  }
+  for (const terms of CARD_ISSUER_COMPARISON) slugs.add(terms.slug);
   return Array.from(slugs, (slug) => ({ slug }));
 }
 
@@ -49,8 +46,6 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default function CardDetailPage({ params }: { params: { slug: string } }) {
   const card = SEED_CARDS.find((c) => c.slug === params.slug);
   if (!card) {
-    const alias = CARD_ISSUER_COMPARISON.find((entry) => entry.catalogueAliases.some((slug) => slug === params.slug));
-    if (alias) permanentRedirect(`/card/${alias.slug}`);
     const terms = CARD_ISSUER_COMPARISON.find((entry) => entry.slug === params.slug);
     if (!terms) notFound();
 
