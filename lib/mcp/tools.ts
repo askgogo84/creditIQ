@@ -260,12 +260,18 @@ export const catalogueTools = {
     query: text.optional(), category: z.enum(['cashback', 'travel', 'rewards', 'premium', 'shopping', 'dining', 'fuel', 'business', 'zero-fee', 'forex']).optional(),
     maxAnnualFeeInr: currency.optional(), limit,
   }), (input, ctx) => {
-    const words = input.query ? norm(input.query).split(' ').filter(Boolean) : []
-    const cards = eligible(ctx, input).filter(card => {
+    const query = input.query ? norm(input.query) : ''
+    const words = query.split(' ').filter(Boolean)
+    const matches = eligible(ctx, input).filter(card => {
       const haystack = new Set(norm([card.name, card.slug, card.bank, ...storedArray<string>(card.category)].join(' ')).split(' '))
       return (!input.query || (words.length > 0 && words.every(word => haystack.has(word)))) &&
         (!input.category || storedArray<string>(card.category).includes(input.category))
-    }).slice(0, input.limit).map(card => describe(card, ctx))
+    })
+    if (query) {
+      const exact = (card: CreditCard) => norm(card.slug) === query || norm(card.name) === query
+      matches.sort((a, b) => Number(exact(b)) - Number(exact(a)))
+    }
+    const cards = matches.slice(0, input.limit).map(card => describe(card, ctx))
     return result(ctx, '/cards', { status: cards.length ? 'ok' : 'not_found', cards })
   }),
   compare_credit_cards: define('Compare Indian credit cards', 'Compare two to four named Indian credit cards by fees, rewards currency, forex and documented lounges.', z.strictObject({

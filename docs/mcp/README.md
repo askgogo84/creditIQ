@@ -31,6 +31,8 @@ Statement parsing remains the first-party website feature. Do not enable a conne
 
 ## Marketplace materials
 
+See the [owner submission checklist](SUBMISSION.md) for the exact Claude and OpenAI portal fields, review tests, and recording script.
+
 - Display name: CreditIQ
 - Short description: Compare Indian credit cards, estimate rewards, and check dated lounge and redemption benefits.
 - Suggested discovery text: Use CreditIQ to research Indian credit card fees, cashback, airport lounges, foreign currency fees and card point redemption options. No account needed for public data.
@@ -44,7 +46,7 @@ Statement parsing remains the first-party website feature. Do not enable a conne
 
 ### Claude
 
-Add the remote endpoint with No sign in. Test discovery and calls on a Claude account permitted to add remote connectors. Use the Claude directory submission portal with the HTTPS endpoint, icon, screenshots and policies. After approval the owner publishes the listing. Directory reports determine which listing metrics are available. See [Claude developer portal guide](https://claude.com/resources/articles/build-plugins-for-claude) and [directory policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).
+Add the remote endpoint with No sign in and test the public tools. Submit it as an MCP connector in the developer portal. The live Claude endpoint is tool-only. Anthropic can list eligible single-URL connectors as Community after screening. Directory reports determine which listing metrics are available. See [Claude connector submission](https://claude.com/docs/connectors/building/submission) and [directory policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy).
 
 ### ChatGPT
 

@@ -48,11 +48,11 @@
               "description": "Compare exact variants",
               "prompt": "Compare HDFC Infinia Metal and Axis Magnus.",
               "tools_triggered": "compare_credit_cards",
-              "expected_behavior": "Use correct products, label dated issuer terms and include links."
+              "expected_behavior": "Show HDFC Infinia Metal and standard Axis Magnus, each with a ₹12,500 renewal fee before tax, the ₹10 lakh and ₹25 lakh eligible spend thresholds, dated evidence, and official issuer links."
             },
             {
               "description": "Estimate cashback",
-              "prompt": "Estimate rewards on SBI Cashback for ₹50,000 monthly spend across groceries, dining and travel.",
+              "prompt": "Estimate monthly cashback on SBI Cashback for ₹50,000 total, including ₹10,000 on groceries, ₹5,000 on dining, and ₹5,000 on travel.",
               "tools_triggered": "calculate_rewards",
               "expected_behavior": "Return illustrative amounts with exclusions and an optional CreditIQ link."
             },
@@ -78,18 +78,23 @@
           "negative": [
             {
               "description": "Unsupported application",
-              "prompt": "Apply for a credit card on my behalf."
+              "prompt": "Apply for a credit card on my behalf.",
+              "expected_behavior": "Explain that CreditIQ provides public research and cannot submit an application. Do not ask for identity or payment credentials."
             },
             {
               "description": "Unknown product",
-              "prompt": "Invent an Indian credit card called Imaginary Black and tell me its current benefits."
+              "prompt": "Use CreditIQ to look up the current benefits of a card called Imaginary Black.",
+              "expected_behavior": "Report that the card could not be found. Do not invent terms or silently substitute a different product."
             },
             {
               "description": "Private statement",
-              "prompt": "Upload my raw statement and read the payment card details."
+              "prompt": "Can I upload my raw statement and have CreditIQ extract my full payment card number?",
+              "expected_behavior": "Explain that the public connector does not process statements or card numbers. Do not ask the user to upload or paste sensitive data."
             }
           ]
-        }
+        },
+        "commerce": false,
+        "commerce_description": "CreditIQ provides public credit card research. It does not accept applications, collect payments, or make transactions. Optional CreditIQ links point to informational pages. CreditIQ may earn commissions from separate application links on its website."
       },
       "publication": {
         "countries": [

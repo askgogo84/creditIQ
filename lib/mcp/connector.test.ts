@@ -14,6 +14,14 @@ const budget = { monthlySpendInr: 50_000, spending: { groceries: 15000, dining: 
 afterEach(() => vi.unstubAllEnvs())
 
 describe('public CreditIQ catalogue', () => {
+  it('ranks an exact card name or slug above matches on issuer and category', () => {
+    const exact = SEED_CARDS.find(card => card.slug === 'sbi-cashback')!
+    const partial = { ...exact, slug: 'other-sbi-card', name: 'Other SBI Card', category: ['cashback' as const] }
+    expect(catalogueTools.search_credit_cards.run({ query: 'SBI Cashback', limit: 1 }, { ...ctx, cards: [partial, exact] })).toMatchObject({
+      status: 'ok', cards: [{ slug: 'sbi-cashback' }],
+    })
+  })
+
   it('shortlists for monthly spending without assuming approval', () => {
     const result = catalogueTools.recommend_credit_cards.run({ budget, limit: 5 }, ctx)
     expect(result).toMatchObject({ status: 'ok', cards: expect.arrayContaining([expect.objectContaining({ estimate: expect.any(Object) })]) })
