@@ -1,6 +1,5 @@
 
-// Exact product snapshots for published issuer terms that are usable in a
-// comparison. These are not cashback-model inputs or approval criteria.
+// Exact product snapshots for public comparison and benefits lookups.
 export const CARD_ISSUER_COMPARISON = [
   {
     slug: 'hdfc-infinia',
@@ -29,7 +28,7 @@ export const CARD_ISSUER_COMPARISON = [
   {
     slug: 'axis-magnus',
     catalogueAliases: [],
-    names: ['axis magnus', 'axis bank magnus'],
+    names: ['axis magnus', 'axis bank magnus', 'standard axis magnus', 'axis magnus standard', 'axis bank magnus credit card standard'],
     name: 'Axis Bank Magnus Credit Card',
     issuer: 'Axis Bank',
     lastVerified: '2026-11-28',

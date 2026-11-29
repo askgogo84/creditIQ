@@ -45,8 +45,29 @@ describe('public CreditIQ catalogue', () => {
         evidenceType: 'issuer_published_snapshot', issuerSourceUrls: expect.arrayContaining([
           'https://www.hdfc.bank.in/credit-cards/services/fee-waiver-condition',
         ]) },
-      { slug: 'axis-magnus', annualFeeWaiverSpendInr: 2500000 },
+      { slug: 'axis-magnus', annualFeeWaiverSpendInr: 2500000, creditIqUrl: expect.stringContaining('/card/axis-magnus?') },
     ] })
+    for (const card of ['hdfc-infinia', 'hdfc-infinia-metal', 'HDFC Infinia Metal']) {
+      expect(catalogueTools.check_card_benefits.run({ card }, live)).toMatchObject({ cards: [
+        { slug: 'hdfc-infinia', annualFeeWaiverSpendInr: 1000000, forexMarkupPercent: 2, lastVerified: '2026-11-29',
+          issuerProductUrl: expect.stringContaining('hdfc.bank.in'), creditIqUrl: expect.stringContaining('/card/hdfc-infinia?') },
+      ] })
+    }
+  })
+
+  it('looks up standard Magnus independently and withholds disputed lounge limits', () => {
+    for (const card of ['axis-magnus', 'Axis Magnus', 'standard Axis Magnus']) {
+      expect(catalogueTools.check_card_benefits.run({ card }, ctx)).toMatchObject({ status: 'ok', cards: [
+        { slug: 'axis-magnus', annualFeeInr: 12500, annualFeeWaiverSpendInr: 2500000, lounges: [],
+          creditIqUrl: expect.stringContaining('/card/axis-magnus?') },
+      ] })
+    }
+    expect(catalogueTools.check_card_benefits.run({ card: 'Axis Magnus for Burgundy' }, ctx)).toMatchObject({
+      status: 'ok', cards: [{ slug: 'axis-magnus-burgundy' }],
+    })
+    expect(catalogueTools.check_lounge_access.run({ card: 'Axis Magnus', scope: 'international', limit: 5 }, ctx)).toMatchObject({
+      status: 'insufficient_evidence', cards: [{ slug: 'axis-magnus', lounges: [] }],
+    })
   })
 
   it('decodes live JSON fields and withholds a conflicting forex placeholder', () => {

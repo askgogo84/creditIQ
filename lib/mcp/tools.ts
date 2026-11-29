@@ -15,9 +15,10 @@ export type Context = Catalogue & { channel: Channel; today: string }
 const origin = 'https://www.creditiq.app'
 const freshnessDays = 180
 const seedBySlug = new Map(SEED_CARDS.map(card => [card.slug, card]))
+type IssuerTerms = typeof CARD_ISSUER_COMPARISON[number]
 
 function cardPath(slug: string) {
-  return seedBySlug.has(slug) ? '/card/' + slug : '/cards'
+  return seedBySlug.has(slug) || CARD_ISSUER_COMPARISON.some(terms => terms.slug === slug) ? '/card/' + slug : '/cards'
 }
 const currency = z.number().nonnegative().max(5_000_000)
 const text = z.string().trim().min(1).max(80)
@@ -125,6 +126,23 @@ function resolve(ctx: Context, query: string) {
   })
   if (exact.length === 1) return { card: exact[0] }
   return { reason: exact.length > 1 ? 'ambiguous_card' as const : 'not_found' as const, candidates: matches.slice(0, 6).map(card => card.slug) }
+}
+
+function resolveIssuerTerms(ctx: Context, query: string, match: ReturnType<typeof resolve>) {
+  const slug = match.card?.slug ?? query.toLowerCase()
+  const key = norm(query)
+  return CARD_ISSUER_COMPARISON.find(entry =>
+    (entry.slug === slug || entry.catalogueAliases.some(alias => alias === slug) ||
+      (!match.card && entry.names.some(alias => norm(alias) === key))) &&
+    recordAge(entry.lastVerified, ctx.today) === 'dated')
+}
+
+function describeIssuerTerms(terms: IssuerTerms, ctx: Context) {
+  const { names, catalogueAliases, ...evidence } = terms
+  return {
+    ...evidence, evidenceType: 'issuer_published_snapshot', freshness: 'dated',
+    creditIqUrl: link(cardPath(terms.slug), ctx.channel),
+  }
 }
 
 function numeric(card: CreditCard, field: keyof CreditCard) {
@@ -254,19 +272,9 @@ export const catalogueTools = {
     cards: z.array(cardIdentifier).min(2).max(4),
   }), (input, ctx) => {
     const matches = input.cards.map(name => {
-      const key = norm(name)
       const match = resolve(ctx, name)
-      const slug = match.card?.slug ?? name.toLowerCase()
-      const terms = CARD_ISSUER_COMPARISON.find(entry =>
-        entry.slug === slug || entry.catalogueAliases.some(alias => alias === slug) ||
-        (!match.card && entry.names.some(alias => norm(alias) === key)))
-      if (terms && recordAge(terms.lastVerified, ctx.today) === 'dated') {
-        const { names, catalogueAliases, ...evidence } = terms
-        return { data: {
-          ...evidence, evidenceType: 'issuer_published_snapshot', freshness: 'dated',
-          creditIqUrl: link(cardPath(terms.slug), ctx.channel),
-        } }
-      }
+      const terms = resolveIssuerTerms(ctx, name, match)
+      if (terms) return { data: describeIssuerTerms(terms, ctx) }
       if (match.card) return { data: { ...describe(match.card, ctx), lounges: loungeDetails(match.card) } }
       return { error: { reason: match.reason, candidates: match.candidates } }
     })
@@ -289,6 +297,11 @@ export const catalogueTools = {
     card: cardIdentifier.optional(), scope, maxAnnualFeeInr: currency.optional(), limit,
   }), (input, ctx) => {
     const match = input.card ? resolve(ctx, input.card) : null
+    const terms = input.card && match ? resolveIssuerTerms(ctx, input.card, match) : undefined
+    if (terms?.slug === 'axis-magnus') return result(ctx, cardPath(terms.slug), {
+      status: 'insufficient_evidence', cards: [{ ...describeIssuerTerms(terms, ctx), lounges: [] }],
+      conditions: 'Confirm standard Magnus lounge limits with Axis Bank. Published issuer materials differ.',
+    })
     if (match && !match.card) return cardError(ctx, match)
     const cards = (match?.card ? [match.card] : eligible(ctx, input))
       .filter(card => loungeDetails(card, input.scope).length > 0)
@@ -312,14 +325,16 @@ export const catalogueTools = {
   }, true),
   check_card_benefits: define('Look up card benefits and changes', 'Look up dated benefits, fees, lounges and recorded benefit changes for a credit card. Historical changes do not establish today’s terms.', z.strictObject({ card: cardIdentifier }), (input, ctx) => {
     const match = resolve(ctx, input.card)
-    if (!match.card) return cardError(ctx, match)
-    const card = match.card
-    const changes = storedArray<NonNullable<CreditCard['devaluations']>[number]>(card.devaluations).filter(change => change && /^\d{4}-\d{2}-\d{2}$/.test(change.date))
+    const terms = resolveIssuerTerms(ctx, input.card, match)
+    if (!terms && !match.card) return cardError(ctx, match)
+    const card = (terms && resolve(ctx, terms.slug).card) ?? match.card
+    const evidence = terms ? describeIssuerTerms(terms, ctx) : describe(match.card!, ctx)
+    const changes = storedArray<NonNullable<CreditCard['devaluations']>[number]>(card?.devaluations).filter(change => change && /^\d{4}-\d{2}-\d{2}$/.test(change.date))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map(change => ({
         effectiveDate: change.date, category: change.category, sourceUrl: sourceUrl(change.source_url),
         state: change.date > ctx.today ? 'scheduled_change' : 'historical_change',
       }))
-    return result(ctx, cardPath(card.slug), { cards: [{ ...describe(card, ctx), lounges: loungeDetails(card) }], changes,
+    return result(ctx, cardPath(evidence.slug), { cards: [{ ...evidence, lounges: card && terms?.slug !== 'axis-magnus' ? loungeDetails(card) : [] }], changes,
       conditions: 'An empty change list does not establish that benefits are unchanged.' })
   }),
   optimize_redemption: define('Compare credit card redemption options', 'Compare statement credit, catalogue or voucher options and airline transfer ratios where evidence is available. No redemptions or transfers are executed.', z.strictObject({
