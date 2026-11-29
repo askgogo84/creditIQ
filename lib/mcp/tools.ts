@@ -326,9 +326,9 @@ export const catalogueTools = {
   check_card_benefits: define('Look up card benefits and changes', 'Look up dated benefits, fees, lounges and recorded benefit changes for a credit card. Historical changes do not establish today’s terms.', z.strictObject({ card: cardIdentifier }), (input, ctx) => {
     const match = resolve(ctx, input.card)
     const terms = resolveIssuerTerms(ctx, input.card, match)
+    if (!terms && !match.card) return cardError(ctx, match)
     const card = (terms && resolve(ctx, terms.slug).card) ?? match.card
-    const evidence = terms ? describeIssuerTerms(terms, ctx) : card && describe(card, ctx)
-    if (!evidence) return cardError(ctx, match)
+    const evidence = terms ? describeIssuerTerms(terms, ctx) : describe(match.card!, ctx)
     const changes = storedArray<NonNullable<CreditCard['devaluations']>[number]>(card?.devaluations).filter(change => change && /^\d{4}-\d{2}-\d{2}$/.test(change.date))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map(change => ({
         effectiveDate: change.date, category: change.category, sourceUrl: sourceUrl(change.source_url),
