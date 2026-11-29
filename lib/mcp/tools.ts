@@ -256,11 +256,12 @@ export const catalogueTools = {
     const matches = input.cards.map(name => {
       const key = norm(name)
       const match = resolve(ctx, name)
+      const slug = match.card?.slug ?? name.toLowerCase()
       const terms = CARD_ISSUER_COMPARISON.find(entry =>
-        entry.slug === match.card?.slug || entry.slug === name.toLowerCase() ||
+        entry.slug === slug || entry.catalogueAliases.some(alias => alias === slug) ||
         (!match.card && entry.names.some(alias => norm(alias) === key)))
       if (terms && recordAge(terms.lastVerified, ctx.today) === 'dated') {
-        const { names, ...evidence } = terms
+        const { names, catalogueAliases, ...evidence } = terms
         return { data: {
           ...evidence, evidenceType: 'issuer_published_snapshot', freshness: 'dated',
           creditIqUrl: link(cardPath(terms.slug), ctx.channel),

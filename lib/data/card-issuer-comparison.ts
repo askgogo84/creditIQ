@@ -4,10 +4,11 @@
 export const CARD_ISSUER_COMPARISON = [
   {
     slug: 'hdfc-infinia',
-    names: ['hdfc infinia', 'hdfc infinia metal', 'hdfc infinia metal edition'],
+    catalogueAliases: ['hdfc-infinia-metal'],
+    names: ['hdfc infinia', 'hdfc infinia metal', 'hdfc infinia metal edition', 'hdfc bank infinia credit card metal edition'],
     name: 'HDFC Infinia Metal Edition',
     issuer: 'HDFC Bank',
-    lastVerified: '2026-11-28',
+    lastVerified: '2026-11-29',
     annualFeeInr: 12500,
     joiningFeeInr: 12500,
     annualFeeWaiverSpendInr: 1000000,
@@ -17,12 +18,17 @@ export const CARD_ISSUER_COMPARISON = [
     issuerProductUrl: 'https://www.hdfc.bank.in/credit-cards/infinia-credit-card',
     issuerSourceUrls: [
       'https://www.hdfc.bank.in/credit-cards/infinia-credit-card',
+      'https://www.hdfc.bank.in/credit-cards/services/fee-waiver-condition',
       'https://www.hdfc.bank.in/malayalam/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf',
     ],
-    conditions: ['Taxes are extra. Fee waivers and rewards apply only to eligible spending.'],
+    conditions: [
+      'Taxes are extra. The renewal fee is waived with at least ₹10 lakh in eligible retail spending in the preceding 12 months.',
+      'Preferential pricing and other issuer terms may apply.',
+    ],
   },
   {
     slug: 'axis-magnus',
+    catalogueAliases: [],
     names: ['axis magnus', 'axis bank magnus'],
     name: 'Axis Bank Magnus Credit Card',
     issuer: 'Axis Bank',

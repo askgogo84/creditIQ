@@ -8,7 +8,7 @@ import { linkedUser, oauthConfig, walletScope } from './auth'
 import { createPublicServer } from './server'
 import { catalogueTools, walletComparison, type Context } from './tools'
 
-const ctx: Context = { cards: SEED_CARDS, channel: 'claude', source: 'curated_snapshot', today: '2026-11-28' }
+const ctx: Context = { cards: SEED_CARDS, channel: 'claude', source: 'curated_snapshot', today: '2026-11-29' }
 const budget = { monthlySpendInr: 50_000, spending: { groceries: 15000, dining: 5000, travel: 10000 } }
 
 afterEach(() => vi.unstubAllEnvs())
@@ -33,6 +33,20 @@ describe('public CreditIQ catalogue', () => {
     const legacy = { ...SEED_CARDS[0], slug: null } as unknown as typeof SEED_CARDS[number]
     const mixed = { ...ctx, source: 'live_catalogue' as const, cards: [legacy, ...ctx.cards] }
     expect(catalogueTools.compare_credit_cards.run({ cards: ['HDFC Infinia', 'Axis Magnus'] }, mixed).status).toBe('ok')
+  })
+
+  it('uses issuer evidence when the live Infinia Metal slug resolves before the canonical slug', () => {
+    const metal = { ...SEED_CARDS[0], slug: 'hdfc-infinia-metal', name: 'HDFC Bank Infinia Credit Card Metal Edition',
+      fee_waiver_spend_inr: undefined, last_verified: undefined }
+    const live = { ...ctx, source: 'live_catalogue' as const, cards: [metal, ...ctx.cards] }
+    const result = catalogueTools.compare_credit_cards.run({ cards: ['HDFC Infinia Metal', 'Axis Magnus'] }, live)
+    expect(result).toMatchObject({ status: 'ok', cards: [
+      { slug: 'hdfc-infinia', annualFeeInr: 12500, annualFeeWaiverSpendInr: 1000000, lastVerified: '2026-11-29',
+        evidenceType: 'issuer_published_snapshot', issuerSourceUrls: expect.arrayContaining([
+          'https://www.hdfc.bank.in/credit-cards/services/fee-waiver-condition',
+        ]) },
+      { slug: 'axis-magnus', annualFeeWaiverSpendInr: 2500000 },
+    ] })
   })
 
   it('decodes live JSON fields and withholds a conflicting forex placeholder', () => {
