@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DashboardHome } from './DashboardHome'
 const load = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/authed-fetch', () => ({ authedFetch: load }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('./rewards/useRewardActions', () => ({
+  useRewardActions: () => ({ rows: [], ready: true, error: '', load: vi.fn() }),
+}))
 beforeEach(() => {
   load.mockReset()
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} })
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
 })
-const props = { displayName: 'Synthetic', primaryBank: 'HDFC', totalPoints: 11400, cards: [{ id: 'one', bank: 'HDFC', card_name: 'Infinia', points_balance: 11400, source: 'statement', self_entered: false }] }
+const props = { onAddCard: vi.fn(), cards: [{ id: 'one', bank: 'HDFC', card_name: 'Infinia', points_balance: 11400, source: 'statement' as const, self_entered: false }] }
 it('keeps statement provenance while readiness is loading', async () => {
   load.mockImplementation(() => new Promise(() => {}))
   render(<DashboardHome {...props} />)
@@ -33,16 +33,30 @@ it('shows missing balances as unknown, not self-entered or verified zero', async
   load.mockImplementation((url: string) => Promise.resolve(url === "/api/feed" ? new Response('{"items":[]}') : response.clone()))
   render(<DashboardHome {...props} />)
   await waitFor(() => expect(screen.getByText(/Partial wallet/)).toBeInTheDocument())
-  expect(screen.getAllByText('Unknown').length).toBeGreaterThan(0)
-  expect(screen.getByText('BALANCE UNKNOWN')).toBeInTheDocument()
+  expect(screen.getByText('Unknown')).toBeInTheDocument()
+  expect(screen.getByText('Balance unknown')).toBeInTheDocument()
 })
 
-it('opens the add-card flow from a focused empty slot using the keyboard', () => {
+it('opens the add-card flow from the empty wallet using a native button', () => {
   load.mockImplementation(() => new Promise(() => {}))
   const add = vi.fn()
-  render(<DashboardHome {...props} cards={[]} totalPoints={0} onAddCard={add} />)
-  const slot = screen.getAllByRole('button', { name: 'Empty slot, add a card' }).find(button => button.tabIndex === 0)!
+  render(<DashboardHome {...props} cards={[]} onAddCard={add} />)
+  const slot = screen.getByRole('button', { name: 'Add a card' })
   slot.focus()
-  fireEvent.keyDown(slot, { key: 'Enter' })
+  expect(slot).toHaveFocus()
+  fireEvent.click(slot)
   expect(add).toHaveBeenCalledTimes(1)
+})
+
+it('hides every card balance and restores it without changing its provenance', () => {
+  load.mockImplementation(() => new Promise(() => {}))
+  render(<DashboardHome {...props} />)
+  const toggle = screen.getByRole('button', { name: 'Hide balances' })
+  expect(screen.getByText('11,400')).toBeInTheDocument()
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByText('11,400')).not.toBeInTheDocument()
+  expect(screen.getByText('Verified')).toBeInTheDocument()
+  fireEvent.click(toggle)
+  expect(screen.getByText('11,400')).toBeInTheDocument()
 })

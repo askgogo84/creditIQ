@@ -100,3 +100,12 @@ export type RewardsWalletCard = {
 export function walletProductName(card: RewardsWalletCard) {
   return card.card_name || card.cardName || card.bank
 }
+
+export function statementRewardExpiries(wallet: readonly RewardsWalletCard[], today: string) {
+  return wallet.flatMap(card => {
+    const expiry = rewardDate.safeParse(card.points_expiry)
+    return card.source === 'statement' && expiry.success && daysUntil(expiry.data, today) <= 90
+      ? [{ card, expiry: expiry.data }]
+      : []
+  }).sort((a, b) => a.expiry.localeCompare(b.expiry))
+}

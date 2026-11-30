@@ -1,12 +1,12 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { CalendarDays, Plus } from 'lucide-react'
 import { CARD_ISSUER_COMPARISON } from '@/lib/data/card-issuer-comparison'
 import {
   actionInput, daysUntil, displayRewardDate, formatRewardRupees, indiaToday, isSpendTarget, rewardCalendarEvent,
-  rewardDate, rewardKinds, rewardUrgency, walletProductName,
+  rewardDate, rewardKinds, rewardUrgency, statementRewardExpiries, walletProductName,
   type RewardAction, type RewardKind, type RewardsWalletCard,
 } from '@/lib/rewards-workspace'
 import { useRewardActions } from './useRewardActions'
@@ -44,12 +44,14 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
   const visible = rows.filter(row => row.complete === (filter === 'complete'))
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.label.localeCompare(b.label))
   const dueSoon = rows.filter(row => !row.complete && daysUntil(row.due_date, today) <= 30).length
-  const statements = wallet?.flatMap(card => {
-    const expiry = rewardDate.safeParse(card.points_expiry)
-    return card.source === 'statement' && expiry.success && daysUntil(expiry.data, today) <= 90
-      ? [{ card, expiry: expiry.data }]
-      : []
-  }).sort((a, b) => a.expiry.localeCompare(b.expiry))
+  const statements = wallet && statementRewardExpiries(wallet, today)
+
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    const isReminder = id.startsWith('reminder-') && actions.ready
+    const isExpiry = id.startsWith('expiry-') && wallet !== null
+    if (isReminder || isExpiry) document.getElementById(id)?.focus()
+  }, [actions.ready, wallet])
 
   function showForm(row?: RewardAction, initial = blank) {
     setFeedback({})
@@ -171,7 +173,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
         </div>
         {visible.length === 0 && <p>{filter === 'open' ? 'No open reminders. Add one when you have a date or target to track.' : 'No completed reminders yet.'}</p>}
         <ul className="divide-y divide-[var(--line)]">
-          {visible.map(row => <li key={row.id} className="grid gap-2 py-4">
+          {visible.map(row => <li key={row.id} id={'reminder-' + row.id} tabIndex={-1} className="grid scroll-mt-24 gap-2 py-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <h3 className="break-all sm:break-words">{row.label}</h3>
               <span className="text-sm">{row.complete ? 'Completed' : rewardUrgency(row.due_date, today, row.kind)}</span>
@@ -208,7 +210,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
         {wallet === null && <p>Statement dates are unavailable while your wallet is loading or could not be read.</p>}
         {statements?.length === 0 && <p>No expiry dates in the next 90 days or already passed were found in your saved statements.</p>}
         <ul>
-          {statements?.map(({ card, expiry }) => <li key={card.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          {statements?.map(({ card, expiry }) => <li key={card.id} id={'expiry-' + card.id} tabIndex={-1} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-2 py-2">
             <div><strong>{walletProductName(card)}</strong> · <time dateTime={expiry}>{displayRewardDate(expiry)}</time>
               <p className="text-sm">From a saved statement{rewardDate.safeParse(card.statement_date).success && card.statement_date ? ' dated ' + displayRewardDate(card.statement_date) : ''} · {rewardUrgency(expiry, today, 'expiry')}. Confirm the current expiry with your issuer.</p></div>
             <button type="button" className={buttonClass} disabled={!actions.ready || actions.atLimit || working}
