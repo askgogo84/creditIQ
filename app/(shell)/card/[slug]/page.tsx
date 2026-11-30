@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { canonicalCardSlug, compareHref } from '@/lib/catalogue-routes';
 import { getPublicCatalogue, findPublicCard } from '@/lib/public-catalogue';
 import { isFieldUnknown } from '@/lib/data/unverified-cards';
-import { SEED_CARDS } from '@/lib/data/seed-cards';
+import { findHistoricalCardIdentity, SEED_CARDS } from '@/lib/data/seed-cards';
 import { formatINRFull } from '@/lib/utils';
 import { DesignFooter } from '@/components/design/Footer';
 import { CardDetailClient } from './CardDetailClient';
@@ -17,7 +17,13 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const card = findPublicCard(await getPublicCatalogue(), params.slug);
-  if (!card) return { title: 'Card not found | CreditIQ' };
+  if (!card) {
+    const historical = findHistoricalCardIdentity(params.slug);
+    return {
+      title: historical ? historical.name + ' | CreditIQ' : 'Card not found | CreditIQ',
+      robots: { index: false, follow: true },
+    };
+  }
   const desc = 'Explore ' + card.name + ' fees and rewards in the CreditIQ catalogue.';
   return {
     title: `${card.name} Review 2026 | CreditIQ`,
@@ -42,7 +48,21 @@ export const revalidate = 300;
 
 export default async function CardDetailPage({ params }: { params: { slug: string } }) {
   const product = findPublicCard(await getPublicCatalogue(), canonicalCardSlug(params.slug));
-  if (!product) notFound();
+  if (!product) {
+    const historical = findHistoricalCardIdentity(params.slug);
+    if (!historical) notFound();
+    return (
+      <main className="page-fade">
+        <article className="mx-auto max-w-3xl space-y-4 px-5 py-12">
+          <p>{historical.bank}</p>
+          <h1 className="text-3xl font-bold">{historical.name}</h1>
+          <p>Current terms for this card are unavailable in CreditIQ. Check with the issuer for current fees and benefits.</p>
+          <Link className="btn-primary inline-flex" href={'/cards?bank=' + encodeURIComponent(historical.bank)}>Browse the current catalogue</Link>
+        </article>
+        <DesignFooter />
+      </main>
+    );
+  }
   if (product.slug !== params.slug) permanentRedirect('/card/' + product.slug);
 
   const seed = SEED_CARDS.find(entry => entry.slug === product.slug && entry.active !== false);
