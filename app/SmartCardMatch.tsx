@@ -67,6 +67,7 @@ export function SmartCardMatch() {
         <Link className={styles['hm-btn']} href="/cards?category=travel">Browse travel cards</Link>
         <Link className={styles['hm-btn']} href="/cards?category=lounge">Browse lounge cards</Link>
         <Link className={styles['hm-btn']} href="/statement-truth">Analyse a statement</Link>
+        <Link className={styles['hm-btn']} href="/rewards">Track rewards and deadlines</Link>
       </div>
     </div>
   );

@@ -126,6 +126,7 @@ export function WalletView({
         <div className="approved-header-actions">
           <button type="button" className="approved-secondary" aria-pressed={balancesHidden} onClick={() => setBalancesHidden(hidden => !hidden)}>{balancesHidden ? 'Show balances' : 'Hide balances'}</button>
           <Link className="approved-primary" href="/upload-statement"><Upload size={15} /> Add statement</Link>
+          <Link className="approved-secondary" href="/rewards">Track rewards</Link>
         </div>
       </header>
 

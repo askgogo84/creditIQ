@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 export const metadata: Metadata = {
-  title: 'Check CIBIL Score Free 2026 - Credit Score Guide India',
-  description: 'Check your CIBIL score free. Learn what credit score you need for each card, how to improve fast, and which Indian credit cards you qualify for.',
-  keywords: ['check CIBIL score free 2026','free credit score india','CIBIL score for credit card','improve CIBIL score fast','experian score free india'],
+  title: 'Check Your CIBIL Credit Report | CreditIQ',
+  description: 'Find the official TransUnion CIBIL score and report, and learn what to review before applying for an Indian credit card.',
 };
 export default function Layout({ children }: { children: React.ReactNode }) { return <>{children}</>; }

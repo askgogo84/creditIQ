@@ -13,7 +13,9 @@ const SECTIONS = [
     title: 'What we collect',
     body: `When you use CreditIQ, we collect information you provide directly — such as your email address when you create an account, and card details you enter to use our tools. We also collect usage data automatically: pages visited, features used, and general device/browser information.
 
-CreditIQ does not ask for bank logins, card PINs, or CVVs. Statements you choose to upload can contain personal and financial details. Statement Truth sends the uploaded PDF to Anthropic for analysis and does not save the PDF or resulting report in your wallet. A separate wallet import stores selected statement and rewards details in your account. Only upload statements you are authorised to share.`,
+CreditIQ does not ask for bank logins, card PINs, or CVVs. Statements you choose to upload can contain personal and financial details. Statement Truth sends the uploaded PDF to Anthropic for analysis and does not save the PDF or resulting report in your wallet. A separate wallet import stores selected statement and rewards details in your account. Only upload statements you are authorised to share.
+
+The rewards workspace saves the reminder labels, dates, amounts and progress you enter to your account so you can use them across devices. You can delete reminders in the workspace. Calendar export downloads a file containing the selected label and date for you to import into a calendar of your choice.`,
   },
   {
     title: 'How we use it',
