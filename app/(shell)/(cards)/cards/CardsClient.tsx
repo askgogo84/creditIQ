@@ -169,7 +169,7 @@ export function CardsClient({ initialCards, query = {} }: {
               <CardTile card={toTileCard(card, idx)} href={'/card/' + card.slug} />
               <button type="button" className="approved-secondary mt-2 min-h-11"
                 aria-pressed={selected.includes(card.slug)}
-                disabled={selected.length >= 4 && !selected.includes(card.slug)}
+                disabled={!mounted || (selected.length >= 4 && !selected.includes(card.slug))}
                 onClick={() => selected.includes(card.slug) ? compare.remove(card.slug) : compare.add(card.slug)}>
                 {selected.includes(card.slug) ? 'Remove from comparison' : 'Add to compare'}
                 <span className="sr-only"> {card.name}</span>
