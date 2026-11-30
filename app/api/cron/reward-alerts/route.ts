@@ -12,7 +12,10 @@ export async function GET(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return NextResponse.json({ error: 'Alert storage unavailable' }, { status: 503 })
-  const db = createClient(url, key, { auth: { persistSession: false } })
+  const db = createClient(url, key, {
+    auth: { persistSession: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+  })
   const { data, error } = await db.rpc('enqueue_reward_alerts')
   if (error) {
     console.error('Reward alert enqueue failed', { code: error.code })
