@@ -152,8 +152,7 @@ export function AppTopbar() {
           </button>
 
           {notificationsOpen && (
-            <div style={{
-              position: 'absolute', right: 0, top: 'calc(100% + 10px)', width: 360, maxHeight: 'min(560px, calc(100vh - 90px))',
+            <div className="ciq-notification-inbox" style={{
               overflow: 'auto', zIndex: 400, border: '1px solid var(--line)', borderRadius: 14, background: 'var(--paper)',
               boxShadow: '0 22px 60px rgba(5,17,30,.18)', color: 'var(--ink)',
             }}>
@@ -162,7 +161,7 @@ export function AppTopbar() {
                 {unreadCount > 0 && <button type="button" onClick={() => void markAllRead()} style={{ border: 0, background: 'transparent', color: 'var(--copper)', fontSize: 9, fontWeight: 750, cursor: 'pointer' }}>Mark all read</button>}
               </div>
               {notifications.length === 0 ? (
-                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 10.5 }}>No notifications yet. Dream Trip watches will surface meaningful changes here.</div>
+                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 10.5 }}>No notifications yet. Rewards reminders and travel watch alerts appear here.</div>
               ) : notifications.map(item => (
                 <button key={item.id} type="button" onClick={() => void openNotification(item)} style={{
                   width: '100%', display: 'grid', gridTemplateColumns: '8px 1fr', gap: 9, padding: '12px 13px', textAlign: 'left',

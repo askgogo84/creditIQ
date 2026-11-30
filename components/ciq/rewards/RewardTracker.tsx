@@ -14,8 +14,8 @@ import { useRewardActions } from './useRewardActions'
 const inputClass = 'block min-h-11 w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2'
 const buttonClass = 'approved-secondary min-h-11'
 type Filter = 'open' | 'complete'
-type Draft = { kind: RewardKind; label: string; date: string; amount: string; target: string }
-const blank: Draft = { kind: 'bill', label: '', date: '', amount: '', target: '' }
+type Draft = { kind: RewardKind; label: string; date: string; amount: string; target: string; notify: boolean }
+const blank: Draft = { kind: 'bill', label: '', date: '', amount: '', target: '', notify: false }
 const amountOf = (value: string) => value === '' ? null : Number(value)
 
 function downloadCalendar(row: RewardAction) {
@@ -55,7 +55,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
     setFeedback({})
     setEditing(row ?? null)
     setDraft(row ? { kind: row.kind, label: row.label, date: row.due_date,
-      amount: row.amount?.toString() ?? '', target: row.target?.toString() ?? '' } : initial)
+      amount: row.amount?.toString() ?? '', target: row.target?.toString() ?? '', notify: row.notify } : initial)
     newId.current = row ? undefined : crypto.randomUUID()
     requestAnimationFrame(() => editor.current?.focus())
   }
@@ -83,6 +83,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
       kind: draft.kind, label: draft.label, due_date: draft.date,
       amount: isSpendTarget(draft.kind) ? amountOf(draft.amount) ?? 0 : amountOf(draft.amount),
       target: isSpendTarget(draft.kind) ? amountOf(draft.target) : null,
+      notify: draft.notify,
     })
     if (!parsed.success) {
       setFeedback({ error: 'Enter a short label without account or card numbers, a valid date and whole amounts.' })
@@ -135,6 +136,10 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
             {isSpendTarget(draft.kind) && <label>Spend target (₹)<input className={inputClass} type="number"
               required min={1} max={100000000} step={1} value={draft.target} onChange={event => setDraft({ ...draft, target: event.target.value })} /></label>}
           </div>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={draft.notify} onChange={event => setDraft({ ...draft, notify: event.target.checked })} />
+            Notify me in CreditIQ as this date approaches
+          </label>
           {draft.kind === 'waiver' && <div>
             <p>Use your issuer’s eligible spend and anniversary date.</p>
             <div className="flex flex-wrap gap-2">
@@ -172,6 +177,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
               <span className="text-sm">{row.complete ? 'Completed' : rewardUrgency(row.due_date, today, row.kind)}</span>
             </div>
             <div className="text-sm">{rewardKinds[row.kind]} · <time dateTime={row.due_date}>{displayRewardDate(row.due_date)}</time> · Self-entered</div>
+            {row.notify && !row.complete && <p className="text-sm">CreditIQ alerts on</p>}
             {row.target !== null && row.amount !== null && <div>
               <progress aria-label={row.label + ' eligible spend progress'} value={Math.min(row.amount, row.target)} max={row.target} className="w-full" />
               <p>{formatRewardRupees(row.amount)} of {formatRewardRupees(row.target)} · {row.amount >= row.target ? 'Target reached based on your entries' : formatRewardRupees(row.target - row.amount) + ' to go'}</p>
@@ -194,7 +200,7 @@ export function RewardTracker({ wallet }: { wallet: RewardsWalletCard[] | null }
             </div>}
           </li>)}
         </ul>
-        <p className="text-sm">Reminders appear here. Import a calendar file to set alerts in your calendar app.</p>
+        <p className="text-sm">Enabled alerts appear in the CreditIQ notification inbox. Use the calendar file to set alerts in a calendar app.</p>
       </>}
 
       <div className="mt-4 border-t border-[var(--line)] pt-4">

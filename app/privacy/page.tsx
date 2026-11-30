@@ -15,7 +15,9 @@ const SECTIONS = [
 
 CreditIQ does not ask for bank logins, card PINs, or CVVs. Statements you choose to upload can contain personal and financial details. Statement Truth sends the uploaded PDF to Anthropic for analysis and does not save the PDF or resulting report in your wallet. A separate wallet import stores selected statement and rewards details in your account. Only upload statements you are authorised to share.
 
-The rewards workspace saves the reminder labels, dates, amounts and progress you enter to your account so you can use them across devices. You can delete reminders in the workspace. Calendar export downloads a file containing the selected label and date for you to import into a calendar of your choice.`,
+The rewards workspace saves the reminder labels, dates, amounts and progress you enter to your account so you can use them across devices. You can delete reminders in the workspace. If you opt in to in-app reminders, the notification inbox records generic messages without your custom labels or spending amounts. Calendar export downloads a file containing the selected label and date for you to import into a calendar of your choice.
+
+The cashback CSV review calculates monthly spending totals in your browser. The file and its transaction rows stay on your device. When expert reviews are available, the CreditIQ team receives the topic and any public card products you choose to share. Your request and the team's reply are stored in your account, where you can remove them.`,
   },
   {
     title: 'How we use it',

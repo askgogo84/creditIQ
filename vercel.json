@@ -39,6 +39,10 @@
     {
       "path": "/api/cron/travel-watches",
       "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/cron/reward-alerts",
+      "schedule": "15 2 * * *"
     }
   ]
 }

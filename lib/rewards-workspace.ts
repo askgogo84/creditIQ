@@ -17,6 +17,7 @@ export const actionInput = z.strictObject({
   due_date: rewardDate,
   amount: z.number().int().min(0).max(maxAmount).nullable(),
   target: z.number().int().min(1).max(maxAmount).nullable(),
+  notify: z.boolean().default(false),
 }).refine(({ kind, amount, target }) =>
   isSpendTarget(kind) ? amount !== null && target !== null : target === null)
 

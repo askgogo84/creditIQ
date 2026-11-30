@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
 import type { ActionInput, RewardAction } from '@/lib/rewards-workspace'
 
-const columns = 'id,kind,label,due_date,amount,target,complete,revision'
+const columns = 'id,kind,label,due_date,amount,target,notify,complete,revision'
 const maxVisible = 500
 
 function table() {
