@@ -103,7 +103,7 @@ We show credit score guidance on our Credit Score page, but this is general guid
               },
               {
                 title: 'Regulatory status',
-                body: `CreditIQ Intelligence Pvt Ltd is incorporated in India. We are a technology and information platform — not a bank, NBFC, or registered investment advisor under SEBI regulations.
+                body: `CIQ AI Solutions Pvt Ltd is incorporated in India. We are a technology and information platform — not a bank, NBFC, or registered investment advisor under SEBI regulations.
 
 We do not provide regulated financial advice. Our tools and content are for informational purposes only. For personal financial advice, consult a SEBI-registered investment advisor or a certified financial planner.`,
               },

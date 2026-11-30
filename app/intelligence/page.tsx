@@ -147,7 +147,7 @@ export default async function IntelligencePage() {
             <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.7)', margin: '0 0 20px' }}>
               Every insight above is in CIRA&rsquo;s knowledge base. Ask about any card, devaluation, or sweet spot.
             </p>
-            <Link href="/#cira" style={{ display: 'inline-block', background: 'var(--copper-3,#D89B2A)', color: '#fff', padding: '12px 28px', borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
+            <Link href="/#ask" style={{ display: 'inline-block', background: 'var(--copper-3,#D89B2A)', color: '#fff', padding: '12px 28px', borderRadius: 10, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
               Ask CIRA &rarr;
             </Link>
           </div>

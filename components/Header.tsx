@@ -166,7 +166,7 @@ export function Header() {
                     { label: 'Sweet Spots', href: '/sweet-spots', icon: '💎', desc: '8 best redemption strategies' },
                     { label: 'Blog', href: '/blog', icon: '📝', desc: 'Honest card reviews & guides' },
                     { label: 'Glossary', href: '/glossary', icon: '📖', desc: 'Every credit card term explained' },
-                    { label: 'Devaluation Tracker', href: '/blog/credit-card-devaluations-india-2026', icon: '⚠️', desc: 'Every 2026 benefit cut tracked' },
+                    { label: 'CreditIQ guides', href: '/blog', icon: '⚠️', desc: 'Credit card research and guides' },
                   ].map(item => (
                     <Link key={item.href} href={item.href} className="ciq-ai-item">
                       <div className="ciq-ai-icon">{item.icon}</div>

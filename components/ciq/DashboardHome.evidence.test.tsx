@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DashboardHome } from './DashboardHome'
 const load = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/authed-fetch', () => ({ authedFetch: load }))
@@ -35,4 +35,14 @@ it('shows missing balances as unknown, not self-entered or verified zero', async
   await waitFor(() => expect(screen.getByText(/Partial wallet/)).toBeInTheDocument())
   expect(screen.getAllByText('Unknown').length).toBeGreaterThan(0)
   expect(screen.getByText('BALANCE UNKNOWN')).toBeInTheDocument()
+})
+
+it('opens the add-card flow from a focused empty slot using the keyboard', () => {
+  load.mockImplementation(() => new Promise(() => {}))
+  const add = vi.fn()
+  render(<DashboardHome {...props} cards={[]} totalPoints={0} onAddCard={add} />)
+  const slot = screen.getAllByRole('button', { name: 'Empty slot, add a card' }).find(button => button.tabIndex === 0)!
+  slot.focus()
+  fireEvent.keyDown(slot, { key: 'Enter' })
+  expect(add).toHaveBeenCalledTimes(1)
 })

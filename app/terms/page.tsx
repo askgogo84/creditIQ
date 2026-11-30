@@ -13,7 +13,7 @@ const SECTIONS = [
     title: 'Acceptance of terms',
     body: `By using CreditIQ (creditiq.app), you agree to these terms. If you do not agree, please do not use the platform. These terms apply to all visitors, registered users, and anyone who accesses our tools or content.
 
-CreditIQ Intelligence Pvt Ltd ("CreditIQ", "we", "us") operates this platform from Bengaluru, Karnataka, India.`,
+CIQ AI Solutions Pvt Ltd ("CreditIQ", "we", "us") operates this platform from Bengaluru, Karnataka, India.`,
   },
   {
     title: 'What CreditIQ is — and is not',
@@ -52,7 +52,7 @@ Affiliate relationships are disclosed on our "How we earn" page.`,
   },
   {
     title: 'Intellectual property',
-    body: `All content on CreditIQ — including our scoring methodology, card data, written articles, tools, and design — is owned by CreditIQ Intelligence Pvt Ltd or licensed to us. You may not reproduce, distribute, or create derivative works without explicit written permission.
+    body: `All content on CreditIQ — including our scoring methodology, card data, written articles, tools, and design — is owned by CIQ AI Solutions Pvt Ltd or licensed to us. You may not reproduce, distribute, or create derivative works without explicit written permission.
 
 You may share links to our pages. You may quote brief excerpts (under 50 words) with attribution and a link back to the source.`,
   },
@@ -78,7 +78,7 @@ Last updated: May 2026.`,
     title: 'Contact',
     body: `For terms-related questions: legal@creditiq.app
 
-CreditIQ Intelligence Pvt Ltd
+CIQ AI Solutions Pvt Ltd
 Bengaluru, Karnataka, India`,
   },
 ];

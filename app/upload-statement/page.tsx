@@ -143,7 +143,7 @@ export default function UploadStatementPage() {
         process.env.NEXT_PUBLIC_SUPABASE_URL || '',
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
       );
-      await sb.from('statement_imports').upsert({
+      const { error: saveError } = await sb.from('statement_imports').upsert({
         user_id: userId,
         bank: result?.bank || selectedBank?.id,
         card_name: result?.card_name,
@@ -153,6 +153,10 @@ export default function UploadStatementPage() {
         confidence: 'manual',
         imported_at: new Date().toISOString(),
       });
+      if (saveError) {
+        setError('The balance could not be saved. Please retry.');
+        return;
+      }
       setSavedCount(c => c + 1);
     }
     setResult({ ...result, points_balance: val });

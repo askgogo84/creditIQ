@@ -20,6 +20,27 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/premium',
+        destination: '/plans',
+        permanent: true,
+      },
+      // Route users to the usable statement import while account aggregation is disabled.
+      {
+        source: '/link-card',
+        destination: '/upload-statement',
+        permanent: false,
+      },
+      {
+        source: '/blog/credit-card-devaluations-india-2026',
+        destination: '/blog',
+        permanent: true,
+      },
+      {
+        source: '/home',
+        destination: '/dashboard',
+        permanent: false,
+      },
+      {
         source: '/card/hdfc-infinia-metal',
         destination: '/card/hdfc-infinia',
         permanent: true,

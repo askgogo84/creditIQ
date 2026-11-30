@@ -2653,3 +2653,9 @@ export function cardPageExists(slug: string | null | undefined): boolean {
   if (!slug) return false;
   return SEED_CARDS.some((c) => c.id === slug || c.slug === slug);
 }
+
+/** Use historical identities to resolve old public links without republishing archived terms. */
+export function findHistoricalCardIdentity(slug: string): { name: string; bank: CreditCard["bank"] } | undefined {
+  const card = NEW_CARDS.find(entry => entry.slug === slug)
+  return card ? { name: card.name, bank: card.bank } : undefined
+}

@@ -20,7 +20,7 @@ export interface TileCard {
    *  `variant` gradient. */
   color?: string;
   tags?: string[];
-  fee: number;
+  fee: number | null;
   /** null = not meaningfully scorable (a scoring input is unknown) → render "--". */
   iqScore: number | null;
 }
@@ -101,7 +101,7 @@ export function CardTile({ card, href, rank, scoreLabel = 'IQ Score', scoreMax =
           <div>
             <div className="label" style={{ fontSize: 9 }}>Annual fee</div>
             <div className="mono" style={{ fontSize: 18, marginTop: 4 }}>
-              <EstimatedValue slug={card.slug} field="annual_fee_inr" baseColor="var(--ink)">Rs.{card.fee.toLocaleString('en-IN')}</EstimatedValue>
+              <EstimatedValue slug={card.slug} field="annual_fee_inr" baseColor="var(--ink)">{card.fee == null ? 'Unknown' : '₹' + card.fee.toLocaleString('en-IN')}</EstimatedValue>
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>

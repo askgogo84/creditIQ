@@ -183,10 +183,23 @@ export default function HomePage() {
             <Link href="#fares">Fares</Link>
             <Link href="/cards">Cards</Link>
             <Link href="/plans">Pricing</Link>
+            <Link href="/connectors">AI connectors</Link>
           </nav>
+          <details className={cx('hm-menu')}>
+            <summary>Menu</summary>
+            <nav aria-label="Mobile navigation" onClick={event => {
+              if ((event.target as HTMLElement).closest('a')) event.currentTarget.closest('details')?.removeAttribute('open');
+            }}>
+              <Link href="#match">Card Match</Link>
+              <Link href="#fares">Fares</Link>
+              <Link href="/cards">Cards</Link>
+              <Link href="/plans">Pricing</Link>
+              <Link href="/connectors">AI connectors</Link>
+            </nav>
+          </details>
           <div className={cx('hm-navcta')}>
             <Link className={cx('hm-btn', 'hm-sm')} href="/login">Sign in</Link>
-            <Link className={cx('hm-btn', 'hm-sm', 'hm-solid')} href="/login">Find my card</Link>
+            <Link className={cx('hm-btn', 'hm-sm', 'hm-solid')} href="#match">Find my card</Link>
           </div>
         </div>
       </header>
@@ -223,8 +236,8 @@ export default function HomePage() {
                   <span className={cx('hm-vf')}>verified</span> spend, today.
                 </p>
                 <div className={cx('hm-herocta')}>
-                  <Link className={cx('hm-btn', 'hm-solid')} href="/login">Compute my cards →</Link>
-                  <Link className={cx('hm-btn')} href="#fares">See the method</Link>
+                  <Link className={cx('hm-btn', 'hm-solid')} href="#match">Compute my cards →</Link>
+                  <Link className={cx('hm-btn')} href="#method">See the method</Link>
                 </div>
               </div>
               <div className={cx('hm-heroside')}>
@@ -333,10 +346,9 @@ export default function HomePage() {
             <div className={cx('hm-wrap')}>
               <div className={cx('hm-sechead')}>
                 <div className={cx('hm-kicker')}>Smart Card Match<span className={cx('hm-rule')} />No credit pull</div>
-                <h2 className={cx('hm-h2')}>Answer seven questions. Get the card the maths picks.</h2>
+                <h2 className={cx('hm-h2')}>Compare cards for your monthly spend.</h2>
                 <p className={cx('hm-sub')}>
-                  We don&rsquo;t run a credit check and we don&rsquo;t pre-qualify you — nobody in India honestly can from a
-                  web form. We compute what each card returns on your spend and show the working.
+                  Change your spend or fee limit to see estimated annual value with fees deducted.
                 </p>
               </div>
               <SmartCardMatch />
@@ -349,7 +361,7 @@ export default function HomePage() {
             <div className={cx('hm-wrap')}>
               <div className={cx('hm-sechead')}>
                 <div className={cx('hm-kicker')}>At your spend<span className={cx('hm-rule')} />Recomputed</div>
-                <h2 className={cx('hm-h2')}>What these cards would actually earn you.</h2>
+                <h2 className={cx('hm-h2')}>What these cards could earn at your spend.</h2>
                 <p className={cx('hm-sub')}>
                   Ranked by computed annual value at the spend you set above — not by who pays us. Move the slider
                   and this reorders.
@@ -379,7 +391,7 @@ export default function HomePage() {
                 </Link>
                 <Link className={cx('hm-tool')} href="/statement-truth">
                   <h3>Statement Truth</h3>
-                  <p>Upload a statement and the estimate becomes your verified spend. Nothing leaves your account.</p>
+                  <p>Upload a statement for analysis. CreditIQ sends the PDF to Anthropic to extract statement figures.</p>
                   <div className={cx('hm-toolgo')}>Upload a statement →</div>
                 </Link>
                 <Link className={cx('hm-tool')} href="/trip-planner">
@@ -466,6 +478,7 @@ export default function HomePage() {
               <Link href="/compare">Compare</Link>
               <Link href="/statement-truth">Statement Truth</Link>
               <Link href="/plans">Pricing</Link>
+            <Link href="/connectors">AI connectors</Link>
             </div>
             <div className={cx('hm-fcol')}>
               <h4>Travel</h4>

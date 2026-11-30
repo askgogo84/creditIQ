@@ -13,7 +13,7 @@ const SECTIONS = [
     title: 'What we collect',
     body: `When you use CreditIQ, we collect information you provide directly — such as your email address when you create an account, and card details you enter to use our tools. We also collect usage data automatically: pages visited, features used, and general device/browser information.
 
-We do not collect your credit card numbers, CVV, or bank account credentials. Our tools are designed to work with the information you choose to share about your spending patterns and card preferences — not with sensitive financial credentials.`,
+CreditIQ does not ask for bank logins, card PINs, or CVVs. Statements you choose to upload can contain personal and financial details. Statement Truth sends the uploaded PDF to Anthropic for analysis and does not save the PDF or resulting report in your wallet. A separate wallet import stores selected statement and rewards details in your account. Only upload statements you are authorised to share.`,
   },
   {
     title: 'How we use it',
@@ -66,7 +66,7 @@ Last updated: May 2026.`,
     title: 'Contact',
     body: `For privacy questions, contact us at privacy@creditiq.app or write to:
 
-CreditIQ Intelligence Pvt Ltd
+CIQ AI Solutions Pvt Ltd
 Bengaluru, Karnataka, India`,
   },
 ];

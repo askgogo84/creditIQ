@@ -33,6 +33,7 @@ import type { redemptionReadiness } from '@/lib/redemption-engine/readiness'
 import { authedFetch } from '@/lib/authed-fetch'
 import { withRequestTimeout } from '@/lib/request-timeout'
 import { cockpitDisplay, cockpitBody } from './cockpit-fonts'
+import { DashboardActions } from './DashboardActions'
 import './home-2a-wheel.css'
 
 const DISPLAY = "var(--cq-font-display, 'Newsreader', Georgia, serif)"
@@ -108,13 +109,16 @@ function useBreakpoints() {
 export function DashboardHome({
   cards: propCards,
   totalPoints: propTotal,
+  onAddCard,
 }: {
   displayName: string
   cards: any[]
   totalPoints: number
   primaryBank: string
+  onAddCard?: () => void
 }) {
   const router = useRouter()
+  const openAddCard = onAddCard ?? (() => router.push('/wallet'))
   const { desk, wide } = useBreakpoints()
 
   const [data, setData] = useState<SummaryResponse | null>(null)
@@ -125,9 +129,6 @@ export function DashboardHome({
     const verified = points !== null && (c.source === 'statement' || c.source === 'linked') && !c.self_entered
     return { id: c.id || String(i), bank: c.bank || '', cardName: c.card_name || c.cardName || c.bank || 'Card', last4: c.card_last4 || c.last4 || null, points, verified, selfEntered: c.source === 'manual' || !!c.self_entered, source: c.source, partners: [], catalogueId: c.catalogue?.id || null, pointsCurrency: c.points_currency, observedAt: c.imported_at ?? c.statement_date ?? null }
   })
-  const fallbackTotal = fallbackCards.reduce((sum, c) => sum + (c.points ?? 0), 0)
-  const fallbackVerified = fallbackCards.reduce((sum, c) => sum + (c.verified ? c.points ?? 0 : 0), 0)
-  const fallbackSummary: Summary = { total: fallbackTotal, verified: fallbackVerified, selfEntered: fallbackCards.reduce((sum,c) => sum + (c.selfEntered ? c.points ?? 0 : 0), 0), verifiedPercent: fallbackTotal ? Math.round(fallbackVerified / fallbackTotal * 100) : 0, cardCount: fallbackCards.length, transferPathCount: 0 }
   const [widx, setWidx] = useState(0)
   const [flip, setFlip] = useState(false)
   const [ask, setAsk] = useState('')
@@ -151,6 +152,7 @@ export function DashboardHome({
   useEffect(() => {
     let active = true
     setAvailability('loading')
+    setData(null)
     withRequestTimeout(signal => authedFetch('/api/cockpit/summary', { signal })
       .then(async r => { if (!r.ok) throw new Error('summary failed'); return r.json() }), 15000)
       .then((json: SummaryResponse) => { if (active) { setData(json); setAvailability(json.availability ?? 'available') } })
@@ -158,7 +160,6 @@ export function DashboardHome({
     return () => { active = false }
   }, [propCards, propTotal])
 
-  const summary: Summary = data?.summary ?? fallbackSummary
   const cards: Card[] = data?.cards ?? fallbackCards
 
   // Slots = real cards + at least one ghost, padded to 8 so a sparse wallet still
@@ -198,7 +199,10 @@ export function DashboardHome({
   }
   const pick = (i: number, focal: boolean, ghost: boolean) => {
     if (g.current.dragged) return
-    if (focal) { if (!ghost) setFlip(x => !x) }
+    if (focal) {
+      if (ghost) openAddCard()
+      else setFlip(x => !x)
+    }
     else { setWidx(i); setFlip(false) }
   }
 
@@ -250,19 +254,19 @@ export function DashboardHome({
   }
 
   // Derived, honest values.
-  const total = summary.total || 0
-  const paths = summary.transferPathCount || 0
-  const verifiedW = (summary.verifiedPercent || 0) + '%'
-  const verifiedLine = summary.verified > 0
-    ? summary.verifiedPercent + '% verified · ' + f(summary.verified) + ' from sourced balances'
+  const verifiedCount = cards.filter(card => card.verified).length
+  const verifiedPercent = cards.length ? Math.round(100 * verifiedCount / cards.length) : 0
+  const verifiedW = verifiedPercent + '%'
+  const verifiedLine = verifiedCount > 0
+    ? verifiedPercent + '% verified · ' + verifiedCount + ' of ' + cards.length + ' card balances'
     : cards.some(c => c.points === null) ? 'Some balances are unknown' : cards.length ? 'No verified balance yet' : availability === 'available' ? 'No cards yet' : 'Wallet data pending'
-  const selfLine = summary.selfEntered > 0 ? 'Self-entered balances labelled separately' : ''
+  const selfLine = cards.some(card => card.selfEntered) ? 'Self-entered balances labelled separately' : ''
   const readiness = cards[wi]?.readiness
   const readinessLabel = availability === 'loading' ? 'CHECKING' : availability === 'unavailable' ? 'RETRY NEEDED' : availability === 'partial' ? 'PARTIAL DATA' : readiness?.state === 'UNSUPPORTED' ? 'CHECK CARD TERMS' : 'SELECT A BOOKING'
   const readinessPanel = <>
     <div style={{ fontFamily: DISPLAY, fontSize: 24, lineHeight: 1.2 }}>Explore your redemption options</div>
     <div role="status" style={{ fontSize: 13, lineHeight: 1.5 }}>
-      {availability === 'loading' ? 'Loading redemption readiness…' : availability === 'unavailable' ? 'We could not load redemption readiness. Please retry. Previously loaded balances retain their source.' : availability === 'partial' ? 'Partial wallet: some balances are unknown.' : readiness?.reason ?? (cards.length ? 'Value depends on the redemption and booking.' : 'Add a card to check redemption readiness.')}
+      {availability === 'loading' ? 'Loading redemption readiness…' : availability === 'unavailable' ? 'We could not load redemption readiness. Please retry. Saved balances retain their source.' : availability === 'partial' ? 'Partial wallet: some balances are unknown.' : readiness?.reason ?? (cards.length ? 'Value depends on the redemption and booking.' : 'Add a card to check redemption readiness.')}
     </div>
     {cards[wi] && <div style={{ fontSize: 12 }}>Balance source: {cards[wi].selfEntered ? 'self-entered' : cards[wi].source ?? 'not recorded'} · {cards[wi].observedAt ?? 'date not recorded'}</div>}
     {readiness?.ratio && <div style={{ fontSize: 13, lineHeight: 1.5 }}>{readiness.programme}: {readiness.ratio.value.fromUnits} bank points → {readiness.ratio.value.toUnits} programme point · Ratio only. <a href={readiness.ratio.source_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, textDecoration: 'underline' }}>Issuer source · {readiness.ratio.as_of}</a></div>}
@@ -270,8 +274,10 @@ export function DashboardHome({
     <div style={{ fontSize: 12 }}>Booking comparisons are separate from whole-wallet valuation.</div>
   </>
   const catalogueLabel = 'Browse the card catalogue'
-  const unknownBalances = cards.some(card => card.points === null)
-  const totalLabel = cards.length > 0 && cards.every(card => card.points === null) ? 'Unknown' : f(total)
+  const totalLabel = String(cards.length)
+  const walletActions = <DashboardActions onAddCard={openAddCard} balances={cards.map(card => ({
+    id: card.id, name: card.cardName, points: card.points, currency: card.pointsCurrency, verified: card.verified, date: card.observedAt,
+  }))} />
 
   const askCira = (e: FormEvent) => {
     e.preventDefault()
@@ -387,6 +393,14 @@ export function DashboardHome({
       className="h2a-card"
       role="button"
       aria-label={c.aria}
+      tabIndex={c.focal ? 0 : -1}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          if (c.isGhost) openAddCard()
+          else setFlip(value => !value)
+        }
+      }}
       onClick={() => pick(c.i, c.focal, c.isGhost)}
       style={{
         position: 'absolute', left: '50%', top: '50%', width: 360, height: 227, zIndex: c.z,
@@ -407,6 +421,14 @@ export function DashboardHome({
       className="h2a-card"
       role="button"
       aria-label={c.aria}
+      tabIndex={c.focal ? 0 : -1}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          if (c.isGhost) openAddCard()
+          else setFlip(value => !value)
+        }
+      }}
       onClick={() => pick(c.i, c.focal, c.isGhost)}
       style={{
         position: 'absolute', left: -115, top: -72, width: 230, height: 145, zIndex: c.z,
@@ -450,10 +472,10 @@ export function DashboardHome({
       <>
         <div style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: compact ? 18 : 22, lineHeight: 1.2 }}>Empty slot</div>
         <div style={{ fontSize: 14, lineHeight: 1.45, color: '#3A3D47' }}>Add a card by hand, or upload a statement so its balance is verified.</div>
-        <Link href="/wallet" style={{
+        <button type="button" onClick={openAddCard} style={{
           minHeight: 48, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           borderRadius: 8, background: '#12151F', color: '#F6F2EA', fontWeight: 600, fontSize: 14, padding: '0 16px',
-        }}>Add a card</Link>
+        }}>Add a card</button>
       </>
     )
   )
@@ -466,10 +488,10 @@ export function DashboardHome({
       <div className={rootClass}>
         {/* points header — full stage width (aligned with /wallet's content) */}
         <div style={{ width: '100%', padding: 'clamp(24px,3vw,40px) 0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.14em', color: '#4A4D57' }}>HOME · ALL CARDS</div>
+          <div style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.14em', color: '#4A4D57' }}>TODAY · YOUR WALLET</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: 88, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{totalLabel}</span>
-            <span style={{ fontWeight: 500, fontSize: 17, color: '#3A3D47' }}>{unknownBalances ? 'known reward points' : 'reward points'}</span>
+            <span style={{ fontWeight: 500, fontSize: 17, color: '#3A3D47' }}>{cards.length === 1 ? 'saved card' : 'saved cards'}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 520 }}>
             <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', border: '1px solid #DADAD6' }}>
@@ -483,6 +505,7 @@ export function DashboardHome({
           </div>
         </div>
 
+        {walletActions}
         {/* full-bleed wheel band — spans the whole shell content width */}
         <div
           ref={bandRef}
@@ -554,10 +577,10 @@ export function DashboardHome({
     <div className={rootClass}>
       {/* points header */}
       <div style={{ padding: '14px 16px 4px' }}>
-        <div style={{ fontWeight: 600, fontSize: 10, letterSpacing: '.14em', color: '#4A4D57' }}>HOME · ALL CARDS</div>
+        <div style={{ fontWeight: 600, fontSize: 10, letterSpacing: '.14em', color: '#4A4D57' }}>TODAY · YOUR WALLET</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: DISPLAY, fontWeight: 500, fontSize: 40, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{totalLabel}</span>
-          <span style={{ fontWeight: 500, fontSize: 13, color: '#3A3D47' }}>{unknownBalances ? 'known reward points' : 'reward points'}</span>
+          <span style={{ fontWeight: 500, fontSize: 13, color: '#3A3D47' }}>{cards.length === 1 ? 'saved card' : 'saved cards'}</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
           <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', border: '1px solid #DADAD6' }}>
@@ -568,6 +591,7 @@ export function DashboardHome({
         </div>
       </div>
 
+      {walletActions}
       {/* wheel */}
       <div
         onPointerDown={dragStart}
@@ -597,7 +621,7 @@ export function DashboardHome({
 
         <div style={{ background: '#12151F', color: '#F6F2EA', borderRadius: 12, padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.1em', color: '#C8C9CE' }}>ALL {totalLabel} POINTS</span>
+            <span style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.1em', color: '#C8C9CE' }}>REDEMPTION READINESS</span>
             <span style={estimateChipDark}>{readinessLabel}</span>
           </div>
           {readinessPanel}

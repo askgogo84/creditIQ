@@ -2,8 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { SlidersHorizontal, Sparkles } from 'lucide-react';
 import { CardsClient } from './CardsClient';
-import { createClient } from '@supabase/supabase-js';
-import { uniqueCatalogueRoutes } from '@/lib/catalogue-routes';
+import { getPublicCatalogue } from '@/lib/public-catalogue';
 
 export const revalidate = 300; // revalidate every 5 mins
 
@@ -19,26 +18,10 @@ export const metadata: Metadata = {
   },
 };
 
-async function getCards() {
-  try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-    const { data, error } = await supabase
-      .from('cards')
-      .select('*')
-      .eq('active', true)
-      .order('iq_score', { ascending: false });
-    if (!error && data && data.length > 0) return uniqueCatalogueRoutes(data);
-  } catch (e) {}
-  // fallback to seed
-  const { SEED_CARDS } = await import('@/lib/data/seed-cards');
-  return uniqueCatalogueRoutes(SEED_CARDS.filter((c: any) => c.active !== false));
-}
-
-export default async function CardsIndexPage() {
-  const cards = await getCards();
+export default async function CardsIndexPage({ searchParams }: { searchParams: { q?: string; bank?: string; category?: string } }) {
+  const cards = (await getPublicCatalogue()).map(({
+    id, slug, name, bank, tier, highlights, annual_fee_inr, forex_markup_percent, best_for, color, category, network,
+  }) => ({ id, slug, name, bank, tier, highlights, annual_fee_inr, forex_markup_percent, best_for, color, category, network }));
   const totalCards = cards.length;
   const banks = [...new Set(cards.map((c: any) => c.bank))].sort();
 
@@ -50,11 +33,11 @@ export default async function CardsIndexPage() {
       </header>
       <section className="approved-card-finder">
         <div><span className="approved-section-kicker">AI card finder</span><h2>What matters most to you?</h2></div>
-        <div className="approved-finder-chips"><span className="active">Travel rewards</span><span>Cashback</span><span>Lounge access</span><span>Low fees</span><span>Business spend</span></div>
+        <div className="approved-finder-chips"><Link href="/cards?category=travel#catalogue">Travel rewards</Link><Link href="/cards?category=cashback#catalogue">Cashback</Link><Link href="/cards?category=lounge#catalogue">Lounge access</Link><Link href="/cards?category=no-annual-fee#catalogue">No annual fee</Link><Link href="/cards?category=business#catalogue">Business spend</Link></div>
         <Link className="approved-primary" href="/smart-match"><Sparkles size={15} /> Find my matches</Link>
       </section>
       <div className="approved-card-count"><b>{totalCards} cards tracked</b><span>{banks.length} banks · original artwork · transparent fees</span></div>
-      <CardsClient initialCards={cards} />
+      <CardsClient initialCards={cards} query={searchParams} />
     </main>
   );
 }

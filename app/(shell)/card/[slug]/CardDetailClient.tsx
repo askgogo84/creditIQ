@@ -30,8 +30,8 @@ const VARIANT_MAP: Record<string, any> = {
 };
 
 export function CardDetailClient({ card }: { card: CreditCard }) {
-  const { add, remove, isIn } = useCompare();
-  const inCompare = isIn(card.id);
+  const { add, remove, cards } = useCompare();
+  const inCompare = cards.includes(card.slug) || cards.includes(card.id);
   const [monthlySpend, setMonthlySpend] = useState(50000);
 
   const annualCalc = useMemo(
@@ -106,7 +106,14 @@ export function CardDetailClient({ card }: { card: CreditCard }) {
                 <a href={`/api/apply/${card.id}`} target="_blank" rel="noopener noreferrer">
                   <CopperCTA>Apply & Earn</CopperCTA>
                 </a>
-                <GhostCTA onClick={() => (inCompare ? remove(card.id) : add(card.id))}>
+                <GhostCTA onClick={() => {
+                  if (inCompare) {
+                    remove(card.slug);
+                    if (card.id !== card.slug) remove(card.id);
+                  } else {
+                    add(card.slug);
+                  }
+                }}>
                   {inCompare ? '✓ In compare' : '+ Add to compare'}
                 </GhostCTA>
               </div>

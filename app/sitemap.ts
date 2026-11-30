@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next';
-import { SEED_CARDS } from '@/lib/data/seed-cards';
+import { getPublicCatalogue } from '@/lib/public-catalogue';
 
 const BASE = 'https://creditiq.app';
 
@@ -12,7 +12,9 @@ const BLOG_SLUGS: string[] = [];
 
 const BANKS = ['HDFC', 'SBI', 'ICICI', 'Axis', 'Kotak', 'AmEx', 'IDFC', 'RBL', 'Yes', 'IndusInd', 'SC', 'AU'];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 300;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -20,11 +22,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/cards`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/smart-match`, lastModified: now, changeFrequency: 'monthly', priority: 0.9 },
     { url: `${BASE}/compare`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/travel`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/spend-optimizer`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/points-optimizer`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE}/flights`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE}/connectors`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/plans`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${BASE}/card-roast`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE}/statement-truth`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/sweet-spots`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/blog`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${BASE}/uae`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
@@ -36,11 +37,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${BASE}/terms`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${BASE}/disclosures`, lastModified: now, changeFrequency: 'yearly', priority: 0.4 },
-    { url: `${BASE}/lounge-tracker`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${BASE}/card-switch`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
   ];
 
-  const categoryPages: MetadataRoute.Sitemap = ['travel', 'cashback', 'dining', 'no-fee', 'premium', 'fuel', 'shopping', 'beginners'].map(cat => ({
+  const categoryPages: MetadataRoute.Sitemap = ['travel', 'cashback', 'dining', 'lifetime_free', 'premium', 'fuel', 'shopping', 'beginners'].map(cat => ({
     url: `${BASE}/best-cards/${cat}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.9,
   }));
 
@@ -52,8 +51,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${BASE}/blog/${slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.7,
   }));
 
-  const cardPages: MetadataRoute.Sitemap = SEED_CARDS.map(card => ({
-    url: `${BASE}/card/${card.id}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8,
+  const cardPages: MetadataRoute.Sitemap = (await getPublicCatalogue()).map(card => ({
+    url: `${BASE}/card/${card.slug}`, changeFrequency: 'weekly' as const, priority: 0.8,
   }));
 
   return [...staticPages, ...categoryPages, ...bankPages, ...blogPages, ...cardPages];
