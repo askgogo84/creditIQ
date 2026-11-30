@@ -114,7 +114,8 @@ export default function DashboardPage() {
     bank: 'HDFC', cardName: '', cardLast4: '', pointsBalance: '', pointsCurrency: 'Points'
   });
   const [addLoading, setAddLoading] = useState(false);
-  const [addSuccess, setAddSuccess] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [walletNotice, setWalletNotice] = useState('');
   // Add-card picker (SEED_CARDS-backed, no free-text, no card numbers).
   const [cardQuery, setCardQuery] = useState('');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -233,7 +234,8 @@ export default function DashboardPage() {
   const handleAddCard = async () => {
     // Points balance is OPTIONAL — a new user often doesn't know it yet.
     // Blank or 0 is valid; the card saves with 0 points (grey "Self-entered").
-    if (!user || !addForm.cardName) return;
+    if (!user || !addForm.cardName || addLoading) return;
+    setAddError('');
     setAddLoading(true);
     try {
       const res = await authedFetch('/api/manual-cards', {
@@ -246,22 +248,22 @@ export default function DashboardPage() {
           pointsCurrency: addForm.pointsCurrency,
         })
       });
-      if (res.ok) {
-        setAddSuccess(true);
-        await loadCards(user.id);
-        setTimeout(() => {
-          closeAddModal();
-          setAddSuccess(false);
-        }, 1000);
-      }
-    } catch {}
-    setAddLoading(false);
+      if (!res.ok) throw new Error('Save failed');
+      closeAddModal();
+      setWalletNotice('Card saved.');
+      await loadCards(user.id);
+    } catch {
+      setAddError('We could not save this card. Please retry.');
+    } finally {
+      setAddLoading(false);
+    }
   };
 
   // Close + fully reset the add-card modal (picker query, selection, form).
   const closeAddModal = () => {
     setShowAddModal(false);
     setCardQuery('');
+    setAddError('');
     setSelectedCardId(null);
     setAddForm({ bank: 'HDFC', cardName: '', cardLast4: '', pointsBalance: '', pointsCurrency: 'Points' });
   };
@@ -291,14 +293,19 @@ export default function DashboardPage() {
   const UNDO_MS = 5000;
 
   const commitDelete = async (card: SavedCard) => {
-    // No setState — the row is already hidden, and this can run after unmount.
     try {
-      await authedFetch('/api/delete-card', {
+      const response = await authedFetch('/api/delete-card', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cardId: card.id, source: card.source }),
       });
-    } catch {}
+      if (!response.ok) throw new Error('Delete failed');
+      setCards(current => current.filter(entry => entry.id !== card.id));
+      setWalletNotice('Card removed.');
+    } catch {
+      setCards(current => current.some(entry => entry.id === card.id) ? current : [...current, card]);
+      setWalletNotice('We could not remove this card. It is back in your wallet.');
+    }
   };
 
   // Any new mutation ends an open undo window by committing it, so at most one delete
@@ -330,7 +337,13 @@ export default function DashboardPage() {
   const undoDelete = () => {
     if (!pendingDelete) return;
     clearTimeout(pendingDelete.timer);
-    setCards(pendingDelete.prev); // restore exact pre-delete state/order; no server call
+    const { card, prev } = pendingDelete;
+    setCards(current => {
+      if (current.some(entry => entry.id === card.id)) return current;
+      const restored = [...current];
+      restored.splice(Math.max(0, prev.findIndex(entry => entry.id === card.id)), 0, card);
+      return restored;
+    });
     setPendingDelete(null);
   };
 
@@ -340,7 +353,6 @@ export default function DashboardPage() {
   // hand-edited statement card also flips to self_entered (demotes off Verified).
   const onEditPoints = async (card: SavedCard, points: number): Promise<boolean> => {
     flushPendingDelete(); // editing ends any open undo window so its snapshot can't go stale
-    const prev = cards;
     setCards(cs => cs.map(c => c.id === card.id
       ? { ...c, points_balance: points, self_entered: c.source === 'statement' ? true : c.self_entered }
       : c));
@@ -353,7 +365,7 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error('Update failed');
       return true;
     } catch {
-      setCards(prev); // reconcile — undo the optimistic change
+      setCards(current => current.map(entry => entry.id === card.id && entry.points_balance === points ? card : entry));
       return false;
     }
   };
@@ -403,6 +415,7 @@ export default function DashboardPage() {
         onDeleteCard={requestDelete as any}
       />
 
+      {walletNotice && <p role="status" className="px-4 py-2">{walletNotice}</p>}
       {pendingDelete && <UndoToast onUndo={undoDelete} />}
 
       {confirmDelete && (() => {
@@ -473,22 +486,18 @@ export default function DashboardPage() {
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
              style={{ background: 'rgba(10,18,38,0.55)', backdropFilter: 'blur(6px)' }}
-             onClick={closeAddModal}>
-          <div className="w-full max-w-md rounded-2xl p-6" onClick={e => e.stopPropagation()}
+             onClick={addLoading ? undefined : closeAddModal}>
+          <div role="dialog" aria-modal="true" aria-labelledby="wallet-add-title"
+               className="w-full max-w-md rounded-2xl p-6" onClick={e => e.stopPropagation()}
+               onKeyDown={event => { if (event.key === 'Escape' && !addLoading) closeAddModal(); }}
                style={{ background: 'var(--surface)', border: '1px solid var(--line-strong)', color: 'var(--ink)', boxShadow: 'var(--shadow-xl)' }}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="w-display" style={{ fontWeight: 600, fontSize: 18 }}>Add a card</h3>
-              <button onClick={closeAddModal} aria-label="Close"
+              <h3 id="wallet-add-title" className="w-display" style={{ fontWeight: 600, fontSize: 18 }}>Add a card</h3>
+              <button onClick={closeAddModal} disabled={addLoading} aria-label="Close"
                 style={{ color: 'var(--ink-3)', fontSize: 22, lineHeight: 1, background: 'none', border: 'none', cursor: 'pointer' }}>×</button>
             </div>
 
-            {addSuccess ? (
-              <div style={{ padding: '28px 8px', textAlign: 'center' }}>
-                <div style={{ width: 46, height: 46, borderRadius: '50%', margin: '0 auto 12px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'color-mix(in srgb,var(--prov-verified) 15%,transparent)', color: 'var(--prov-verified)', fontSize: 22 }}>✓</div>
-                <p style={{ color: 'var(--ink-2)', fontSize: 14 }}>Card added.</p>
-              </div>
-            ) : !selectedCard ? (
+            {!selectedCard ? (
               <>
                 <input autoFocus placeholder="Search your card — bank or name" value={cardQuery}
                   onChange={e => setCardQuery(e.target.value)}
@@ -545,6 +554,7 @@ export default function DashboardPage() {
                   </Link>{' '}
                   and we&#39;ll verify it.
                 </p>
+                {addError && <p role="alert" style={{ color: '#B84230' }}>{addError}</p>}
                 <button onClick={handleAddCard} disabled={addLoading}
                   style={{ padding: 13, borderRadius: 12, background: 'var(--copper)', color: 'var(--surface)', fontWeight: 700, border: 'none', cursor: 'pointer', marginTop: 4 }}>
                   {addLoading ? 'Adding…' : 'Add card'}

@@ -139,7 +139,7 @@ export function DesignFooter() {
             gap: 12,
           }}
         >
-          <span className="mono">(c) 2026 CREDITIQ INTELLIGENCE PVT LTD</span>
+          <span className="mono">(c) 2026 CIQ AI SOLUTIONS PVT LTD</span>
           <div style={{ display: 'flex', gap: 20 }}>
             <Link href="/privacy" className="mono" style={{ color: 'var(--ink-4)', textDecoration: 'none', fontSize: 12, letterSpacing: '0.1em' }}>PRIVACY</Link>
             <Link href="/terms" className="mono" style={{ color: 'var(--ink-4)', textDecoration: 'none', fontSize: 12, letterSpacing: '0.1em' }}>TERMS</Link>

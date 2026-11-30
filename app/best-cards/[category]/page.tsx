@@ -1,11 +1,12 @@
 import { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import Link from 'next/link'
 import { Header } from '@/components/Header'
 import { DesignFooter } from '@/components/design/Footer'
 import { CardTile, type TileCard } from '@/components/design/CardTile'
 import { Reveal } from '@/components/design/Reveal'
 import { SEED_CARDS } from '@/lib/data/seed-cards'
+import { isFieldUnknown } from '@/lib/data/unverified-cards'
 import { CARD_COUNT } from '@/lib/catalogue-stats'
 import type { CreditCard } from '@/lib/types'
 import { type CardVariant } from '@/components/design/CreditCard3D'
@@ -18,6 +19,8 @@ const CATS: Record<string, { label: string; desc: string; emoji: string }> = {
   fuel:          { label: 'Best Fuel Cards',          desc: 'Ranked by our overall rating for fuel surcharge waiver and fuel rewards.',                  emoji: '⛽' },
   forex:         { label: 'Best Forex Cards',         desc: 'Zero or near-zero forex markup for international spends.',                                  emoji: '🌍' },
   lounge:        { label: 'Best Lounge Access Cards', desc: 'Ranked by our overall rating for lounge access — domestic and international.',              emoji: '🛋' },
+  beginners:     { label: 'Best Starter Cards', desc: 'Entry-level cards with documented fees and rewards.', emoji: '✧' },
+  premium:       { label: 'Best Premium Cards', desc: 'Premium cards with documented fees and benefits.', emoji: '◆' },
   lifetime_free: { label: 'Best Lifetime Free Cards', desc: 'Zero annual fee cards with the best rewards.',                                            emoji: '🎁' },
 }
 
@@ -30,7 +33,9 @@ function filterCards(cards: CreditCard[], cat: string): CreditCard[] {
     case 'fuel':          return cards.filter(c => c.fuel_surcharge_waiver === true)
     case 'forex':         return cards.filter(c => (c.forex_markup_percent ?? 99) <= 1.5)
     case 'lounge':        return cards.filter(c => (c.lounges?.length ?? 0) > 0)
-    case 'lifetime_free': return cards.filter(c => c.annual_fee_inr === 0)
+    case 'beginners':     return cards.filter(c => c.tier === 'entry')
+    case 'premium':       return cards.filter(c => ['premium', 'super-premium', 'invite-only'].includes(c.tier))
+    case 'lifetime_free': return cards.filter(c => c.annual_fee_inr === 0 && !isFieldUnknown(c.slug, 'annual_fee_inr'))
     default:              return []
   }
 }
@@ -66,6 +71,7 @@ export async function generateMetadata({ params }: { params: { category: string 
 }
 
 export default function CategoryPage({ params }: { params: { category: string } }) {
+  if (params.category === 'no-fee') permanentRedirect('/best-cards/lifetime_free')
   const cat = CATS[params.category]
   if (!cat) notFound()
 

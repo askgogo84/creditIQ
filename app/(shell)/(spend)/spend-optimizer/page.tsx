@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { authedFetch } from '@/lib/authed-fetch';
 import { withRequestTimeout } from '@/lib/request-timeout';
 import { useScrollToResults } from '@/lib/hooks/useScrollToResults';
@@ -48,6 +48,13 @@ export default function SpendOptimizerPage() {
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]['id']>('shopping');
   const [merchant, setMerchant] = useState('Amazon India');
   const [loading, setLoading] = useState(false);
+  const requestVersion = useRef(0);
+  function clearResult() {
+    requestVersion.current += 1;
+    setLoading(false);
+    setResult(null);
+    setError('');
+  }
   const [result, setResult] = useState<AIResult | null>(null);
   const [error, setError] = useState('');
   const [showAssumptions, setShowAssumptions] = useState(false);
@@ -62,6 +69,7 @@ export default function SpendOptimizerPage() {
       return;
     }
 
+    const version = ++requestVersion.current;
     setError('');
     setShowAssumptions(false);
     setResult(null);
@@ -111,12 +119,13 @@ Respond ONLY with valid JSON (no markdown, no backticks, no explanation outside 
           Number.isFinite(card.netAnnualValue)) ||
         (data.topPickReason != null && typeof data.topPickReason !== 'string') ||
         (data.insight != null && typeof data.insight !== 'string')) throw new Error('Incomplete analysis');
+      if (version !== requestVersion.current) return;
       setResult(data);
       if (data?.cards?.length > 0) scrollToResults();
     } catch {
-      setError('We could not complete the card comparison. Please try again.');
+      if (version === requestVersion.current) setError('We could not complete the card comparison. Please try again.');
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   };
 
@@ -141,6 +150,7 @@ Respond ONLY with valid JSON (no markdown, no backticks, no explanation outside 
                 type="button"
                 className={category === cat.id ? 'active' : undefined}
                 onClick={() => {
+                  clearResult();
                   setCategory(cat.id);
                   setSpends({ [cat.id]: spends[cat.id] || '' });
                   setResult(null);
@@ -156,7 +166,7 @@ Respond ONLY with valid JSON (no markdown, no backticks, no explanation outside 
               <span>Merchant</span>
               <div>
                 <i className={category === 'shopping' ? 'merchant-logo amazon' : undefined}>{activeCategory.icon}</i>
-                <input value={merchant} onChange={event => setMerchant(event.target.value)} placeholder="e.g. Amazon India" />
+                <input value={merchant} onChange={event => { clearResult(); setMerchant(event.target.value); }} placeholder="e.g. Amazon India" />
               </div>
             </label>
             <label>
@@ -169,6 +179,7 @@ Respond ONLY with valid JSON (no markdown, no backticks, no explanation outside 
                   step="500"
                   value={spends[category] || ''}
                   onChange={event => {
+                    clearResult();
                     setSpends({ [category]: event.target.value });
                     setResult(null);
                   }}

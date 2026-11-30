@@ -70,7 +70,7 @@ export default function JoinCompany() {
         <p style={{ color: C.mut, fontSize: 15, lineHeight: 1.5, margin: '0 0 24px' }}>
           You have joined <strong style={{ color: C.text }}>{state.org}</strong>. Your personal cards stay private — your company cannot see them.
         </p>
-        <a href="/home" style={{ display: 'inline-block', background: C.gold, color: '#1A1305',
+        <a href="/dashboard" style={{ display: 'inline-block', background: C.gold, color: '#1A1305',
           fontWeight: 600, padding: '13px 22px', borderRadius: 12, textDecoration: 'none' }}>Go to my cards</a>
       </div>
     </div>

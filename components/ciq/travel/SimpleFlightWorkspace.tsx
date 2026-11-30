@@ -19,6 +19,10 @@ type Cabin = 'economy' | 'business'
 type Row = {
   id: string
   airline?: string
+  flightNo?: string
+  provider?: string
+  requiresRepriceBeforeBooking?: boolean
+  segments?: { flightNo?: string }[]
   from: string
   to: string
   departure: string
@@ -242,6 +246,8 @@ function FlightCard({ row }: { row: Row }) {
   const action = friendlyAction(row)
   const amount = optionAmount(summary?.bestPath)
   const date = (row.award?.date || row.departure || '').slice(0, 10)
+  const flightNumbers = row.segments?.map(segment => segment.flightNo).filter(Boolean).join(', ') || row.flightNo || row.award?.trip?.flightNumbers
+  const source = row.provider || row.decision?.sourceAuthority.cash
   const awardPath = summary?.bestPath?.railType === 'LOYALTY_TRANSFER' || summary?.bestPath?.railType === 'COBRAND_NATIVE'
   const live = awardPath && row.decision?.awardState?.status === 'LIVE_OR_PROVIDER_RETURNED'
   const discovery = awardPath && row.decision?.awardState?.status === 'DISCOVERY_ONLY'
@@ -256,12 +262,14 @@ function FlightCard({ row }: { row: Row }) {
         <div>
           <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>{date}</div>
           <strong style={{ display: 'block', fontSize: 16, marginTop: 3 }}>{row.airline || 'Flight option'}</strong>
-          <span style={{ display: 'block', marginTop: 4, color: 'var(--ink-2)', fontSize: 12 }}>{row.from} → {row.to}</span>
+          <span style={{ display: 'block', marginTop: 4, color: 'var(--ink-2)', fontSize: 12 }}>{row.from} → {row.to}{flightNumbers && ' · ' + flightNumbers}</span>
         </div>
 
         <div>
           <small style={{ color: 'var(--ink-3)' }}>Cash fare</small>
           <strong style={{ display: 'block', fontSize: 19, marginTop: 3 }}>{cashPrice(row)}</strong>
+          {source && !row.cashUnavailable && <small>Source: {source}</small>}
+          {row.requiresRepriceBeforeBooking && <small className="block">Recheck price with the airline before booking.</small>}
         </div>
 
         <div className="ciq-simple-flight-verdict" style={{ borderLeft: '1px solid var(--line)', paddingLeft: 16 }}>
@@ -382,7 +390,9 @@ export function SimpleFlightWorkspace() {
       const summary = row.decision?.searchSummary
       const key = [
         row.airline || '',
-        (row.award?.date || row.departure || '').slice(0, 10),
+        row.departure || row.award?.trip?.departsAt || row.award?.date || '',
+        row.segments?.map(segment => segment.flightNo).filter(Boolean).join(', ') || row.flightNo || row.award?.trip?.flightNumbers || row.id,
+        row.award?.source || '',
         row.price || 0,
         summary?.verdict || '',
         summary?.bestPath?.label || '',
@@ -447,7 +457,7 @@ export function SimpleFlightWorkspace() {
       <div className="ciq-simple-travel-intro" style={{ marginBottom: 18 }}>
         <div className="ciq-editorial-kicker">Travel</div>
         <h1 style={{ margin: '5px 0 6px', fontSize: 30 }}>Find the flight. CreditIQ tells you how to book it.</h1>
-        <p style={{ margin: 0, color: 'var(--ink-2)', maxWidth: 760 }}>See the simple verdict first, then the exact redemption steps or hand the same itinerary to CreditIQ Concierge.</p>
+        <p style={{ margin: 0, color: 'var(--ink-2)', maxWidth: 760 }}>Search flights and compare cash or points using the balances saved in your CreditIQ wallet.</p>
       </div>
 
       <section className="ciq-simple-travel-search" style={{ border: '1px solid var(--line)', borderRadius: 18, background: 'var(--surface)', padding: 14, display: 'grid', gridTemplateColumns: '1fr 1fr 160px 130px 130px auto', gap: 9, alignItems: 'end' }}>

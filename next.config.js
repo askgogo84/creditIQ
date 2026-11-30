@@ -20,6 +20,16 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/blog/credit-card-devaluations-india-2026',
+        destination: '/blog',
+        permanent: true,
+      },
+      {
+        source: '/home',
+        destination: '/dashboard',
+        permanent: false,
+      },
+      {
         source: '/card/hdfc-infinia-metal',
         destination: '/card/hdfc-infinia',
         permanent: true,

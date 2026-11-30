@@ -94,8 +94,8 @@ export default function AboutPage() {
                       <span style={{ fontFamily: 'var(--font-serif,Georgia,serif)', color: '#B84230', fontStyle: 'italic', fontWeight: 400 }}>devaluations</span>
                     </h2>
                   </div>
-                  <Link href="/blog/credit-card-devaluations-india-2026" style={{ fontFamily: 'var(--font-mono,monospace)', fontSize: 11, color: 'var(--copper,#8C5F12)', textDecoration: 'none', fontWeight: 700 }}>
-                    Full 2026 tracker →
+                  <Link href="/blog" style={{ fontFamily: 'var(--font-mono,monospace)', fontSize: 11, color: 'var(--copper,#8C5F12)', textDecoration: 'none', fontWeight: 700 }}>
+                    Read CreditIQ guides →
                   </Link>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

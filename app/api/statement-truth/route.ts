@@ -7,7 +7,7 @@ const SYSTEM_PROMPT = `You are a credit card statement analyst specializing in I
 CRITICAL: You must extract THREE separate reward point values and never confuse them:
 - opening_balance: Points the user had at the START of this billing cycle
 - points_earned_this_cycle: ONLY new points earned during this billing period
-- closing_balance: Total points at END of statement (what user can redeem RIGHT NOW)
+- closing_balance: Total points shown at END of statement (historical statement balance)
 
 For HDFC statements specifically:
 - There is a Reward Points summary box showing: Opening Balance | Feature+Bonus Reward Points Earned | Disbursed | Adjusted/Lapsed
@@ -16,8 +16,7 @@ For HDFC statements specifically:
 
 For statements without a summary box (some Infinia/other cards):
 - Sum all +XXX reward entries from individual transactions = points_earned_this_cycle
-- If no opening balance shown, set opening_balance to 0
-- closing_balance = opening_balance + points_earned_this_cycle
+- Use null for any balance that isn't stated. Do not infer a closing balance from cycle earnings.
 
 Return ONLY valid JSON. No markdown fences. No explanation.`;
 
@@ -66,7 +65,7 @@ const USER_INSTRUCTION = `Analyze this credit card statement and return EXACTLY 
 }
 
 IMPORTANT RULES:
-1. closing_balance = total points user has NOW (opening + earned - disbursed - lapsed). NOT just this month earned.
+1. Use explicitly stated balances only. If a balance or any other amount isn't available, use null. Never use example values.
 2. points_earned_this_cycle = ONLY points added this billing period.
 3. finance_charge_warning = true if finance_charges > 500.
 4. Payments/credits: type = credit, amount positive.`;
@@ -78,8 +77,14 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const file = formData.get('statement') as File;
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
+    if (!(file instanceof File) || file.type !== 'application/pdf' || !file.size) {
+      return NextResponse.json({ error: 'Choose a PDF statement.' }, { status: 400 });
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Choose a PDF under 4 MB.' }, { status: 413 });
+    }
+    if (await file.slice(0, 5).text() !== '%PDF-') {
+      return NextResponse.json({ error: 'The file is not a valid PDF.' }, { status: 400 });
     }
 
     const arrayBuffer = await file.arrayBuffer();
@@ -124,24 +129,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, reason: 'ai_bad_response' }, { status: 502 });
     }
 
-    // Safety net: if closing_balance was set to only earned (Infinia bug), recalculate
-    if (
-      data.points &&
-      data.points.closing_balance === data.points.points_earned_this_cycle &&
-      data.points.opening_balance > 0
-    ) {
-      data.points.closing_balance =
-        data.points.opening_balance +
-        data.points.points_earned_this_cycle -
-        (data.points.points_disbursed || 0) -
-        (data.points.points_lapsed || 0);
-    }
-
     return NextResponse.json({ success: true, data });
-  } catch (error) {
-    console.error('Statement Truth API error:', error);
+  } catch {
+    console.error('Statement Truth request could not be completed');
     return NextResponse.json(
-      { error: 'Failed to analyze statement', details: String(error) },
+      { error: 'Failed to analyze statement' },
       { status: 500 }
     );
   }

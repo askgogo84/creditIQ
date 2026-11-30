@@ -23,6 +23,8 @@ export default function OnboardingPage() {
   const [user, setUser] = useState<any>(null);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [savedCards, setSavedCards] = useState<Record<string, string>>({});
   const [name, setName] = useState('');
   const [q, setQ] = useState('');
   const [results, setResults] = useState<CatalogCard[]>([]);
@@ -82,24 +84,28 @@ export default function OnboardingPage() {
   const finish = async () => {
     if (!user || saving) return;
     setSaving(true);
-    // Save cards and profile independently, and ALWAYS enter the wallet afterwards.
-    // A profile write can fail (network / a DB constraint) — that must never strand a
-    // new user on this screen, so it can't block navigation.
+    setSaveError('');
     try {
       for (const c of wallet) {
-        await authedFetch('/api/manual-cards', {
+        const snapshot = JSON.stringify(c);
+        if (savedCards[c.id] === snapshot) continue;
+        const response = await authedFetch('/api/manual-cards', {
           method: 'POST',
           body: JSON.stringify({ bank: c.bank, cardName: c.name, cardLast4: '', pointsBalance: String(c.points), pointsCurrency: c.currency }),
         });
+        if (!response.ok) throw new Error('Card save failed');
+        setSavedCards(current => ({ ...current, [c.id]: snapshot }));
       }
-    } catch {}
-    try {
-      await authedFetch('/api/onboarding', {
+      const profile = await authedFetch('/api/onboarding', {
         method: 'POST',
         body: JSON.stringify({ displayName: name, homeAirport: airport || null, complete: true }),
       });
-    } catch {}
-    router.replace('/dashboard');
+      if (!profile.ok) throw new Error('Profile save failed');
+      router.replace('/dashboard');
+    } catch {
+      setSaveError('Setup could not be completed. Please retry. Cards already saved will be kept.');
+      setSaving(false);
+    }
   };
 
   const canNext = step === 0 ? name.trim().length > 0 : true;
@@ -140,6 +146,7 @@ export default function OnboardingPage() {
         </div>
 
         <div style={{ flex: 1, padding: '28px 20px 20px' }}>
+          {saveError && <p role="alert" style={{ marginBottom: 12 }}>{saveError}</p>}
           {/* STEP 0 — WELCOME */}
           {step === 0 && (
             <div className="ciq-rise">

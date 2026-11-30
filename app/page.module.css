@@ -219,3 +219,23 @@
 @media (prefers-reduced-motion: reduce) {
   .hm-tickrow { animation: none; }
 }
+
+.hm-menu { position: relative; margin-left: auto; }
+.hm-menu summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; padding: 0 8px; }
+.hm-menu nav { position: absolute; top: 100%; right: 0; z-index: 12; min-width: 164px; padding: 6px; border: 1px solid #e6dcd3; background: white; border-radius: 12px; box-shadow: 0 8px 20px #10202a18; }
+.hm-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; }
+@media (max-width: 639px) { .hm-navcta a:last-child { display: none; } }
+@media (min-width: 900px) { .hm-menu { display: none; } }
+
+.hm-cashback { display: grid; gap: 16px; color: #10202A; }
+.hm-cashback-controls, .hm-cashback-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.hm-cashback-controls label, .hm-cashback-grid article { display: grid; align-content: start; gap: 8px; padding: 16px; border: 1px solid #E6DCD3; border-radius: 12px; background: #fff; }
+.hm-cashback-controls label { font-size: 14px; }
+.hm-cashback-controls select { background: #fff; color: #10202A; border: 1px solid #C7B6A8; border-radius: 8px; padding: 8px; min-height: 44px; text-transform: capitalize; }
+.hm-cashback-controls input { min-height: 34px; accent-color: #A46A49; }
+.hm-cashback-grid article > strong { font-family: 'Fraunces', Georgia, serif; font-size: 32px; }
+.hm-cashback-grid h3 { font-weight: 600; }
+.hm-cashback-grid a { text-decoration: underline; text-underline-offset: 3px; }
+.hm-cashback-grid summary { cursor: pointer; min-height: 44px; padding-block: 12px; font-size: 14px; }
+.hm-cashback-grid dl > div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.hm-cashback-note { font-size: 14px; }

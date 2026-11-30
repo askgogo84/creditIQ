@@ -24,7 +24,7 @@ const CARDS_LINKS = [
   { label: 'Best Fuel', href: '/best-cards/fuel', icon: '⛽', desc: 'Fuel surcharge waivers' },
   { label: 'UAE Cards', href: '/uae', icon: '🇦🇪', desc: 'For UAE residents' },
   { label: 'Sweet Spots', href: '/sweet-spots', icon: '💎', desc: '8 redemption strategies' },
-  { label: 'Devaluation Tracker', href: '/blog/credit-card-devaluations-india-2026', icon: '⚠️', desc: 'Every 2026 cut, dated' },
+  { label: 'CreditIQ guides', href: '/blog', icon: '⚠️', desc: 'Credit card research and guides' },
   { label: 'Card Roast', href: '/card-roast', icon: '🔥', desc: 'A brutal A–F grade' },
   { label: 'Glossary', href: '/glossary', icon: '📖', desc: 'Every card term explained' },
 ];

@@ -106,6 +106,7 @@ export interface CreditCard {
   color: string; // hex for card mockup
   card_image_url?: string;
   bank_logo_url?: string;
+  network?: string;
   apply_url?: string;
   apply_url_affiliate?: string;
 
