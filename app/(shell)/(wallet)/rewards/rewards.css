@@ -1,0 +1,50 @@
+.ciq-rewards {
+  display: grid;
+  gap: 1rem;
+  max-width: 1100px;
+  margin-inline: auto;
+  padding: 0 0.75rem 4.5rem;
+  color: var(--ink);
+}
+
+.ciq-reward-panel {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+  padding: clamp(1rem, 2.6vw, 1.75rem);
+}
+.ciq-reward-panel h2 { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 600; }
+.ciq-reward-panel h3 { font-weight: 650; }
+.ciq-reward-panel p { overflow-wrap: anywhere; }
+.ciq-reward-panel button:disabled { cursor: not-allowed; opacity: 0.58; }
+.ciq-reward-panel :focus-visible, .ciq-rewards > nav a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.ciq-reward-panel button[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.ciq-reward-panel progress { accent-color: var(--copper, #975938); }
+.ciq-reward-form, .ciq-reward-result, .ciq-reward-link {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.875rem;
+}
+.ciq-reward-form input:not([type="checkbox"]), .ciq-reward-form select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.375rem 0.625rem;
+}
+.ciq-reward-result strong { display: block; font-size: 1.5rem; margin-block: 0.35rem; }
+.ciq-reward-result dl > div { padding: 0.4rem 0; }
+.ciq-reward-result dd { font-weight: 600; }
+.ciq-reward-link h3 { display: flex; justify-content: space-between; gap: 0.65rem; }
+.ciq-reward-link { text-decoration: none; }
+.ciq-reward-link:hover h3 { text-decoration: underline; }

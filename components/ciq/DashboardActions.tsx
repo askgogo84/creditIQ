@@ -32,6 +32,7 @@ export function DashboardActions({ balances, onAddCard }: { balances: Balance[];
         <div className="mt-2 flex flex-wrap gap-2">
           <button className="approved-primary min-h-11" type="button" onClick={onAddCard}>Add a card</button>
           {balances.length > 0 && <Link className="approved-secondary min-h-11" href="/wallet">Manage wallet</Link>}
+          <Link className="approved-secondary min-h-11" href="/rewards">Track rewards</Link>
           <Link className="approved-secondary min-h-11" href={balances.some(card => !card.verified) || balances.length === 0 ? '/upload-statement' : '/trip-planner'}>
             {balances.some(card => !card.verified) || balances.length === 0 ? 'Import statement' : 'Explore a trip'}
           </Link>

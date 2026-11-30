@@ -26,7 +26,7 @@ export const APP_NAV: AppNavItem[] = [
   {
     key: 'wallet', label: 'Wallet', href: '/wallet',
     Icon: Wallet,
-    match: p => p.startsWith('/wallet') || p.startsWith('/statement-truth'),
+    match: p => p.startsWith('/wallet') || p.startsWith('/statement-truth') || ['/rewards', '/loyalty-tracker'].includes(p),
   },
   {
     key: 'spend', label: 'Spend Smart', href: '/spend-optimizer',
@@ -61,6 +61,8 @@ export type SectionTab = { label: string; href: string; Icon: LucideIcon }
 export const SECTION_TABS: Record<string, SectionTab[]> = {
   wallet: [
     { label: 'Your cards', href: '/wallet', Icon: CreditCard },
+    { label: 'Rewards', href: '/rewards', Icon: Star },
+    { label: 'Loyalty', href: '/loyalty-tracker', Icon: Target },
     { label: 'Statement Truth', href: '/statement-truth', Icon: FileCheck },
   ],
   spend: [

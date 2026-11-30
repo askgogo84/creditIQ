@@ -16,6 +16,8 @@ import { createServerClient } from '@supabase/ssr';
 const GATED_PREFIXES = [
   '/dashboard',
   '/statement-truth',
+  '/rewards',
+  '/loyalty-tracker',
   '/spend-optimizer',
   '/points-optimizer',
   '/card-switch',
@@ -75,6 +77,8 @@ export const config = {
     '/dashboard/:path*',
     '/statement-truth',
     '/statement-truth/:path*',
+    '/rewards',
+    '/loyalty-tracker',
     '/spend-optimizer',
     '/spend-optimizer/:path*',
     '/points-optimizer',

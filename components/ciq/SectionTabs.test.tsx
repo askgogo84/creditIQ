@@ -221,7 +221,9 @@ describe('SectionTabs — scroll reset on section change', () => {
 
 describe('SectionTabs — constant header structure across groups', () => {
   const cases: Array<[string, number]> = [
-    ['/wallet', 2],
+    ['/wallet', 4],
+    ['/rewards', 4],
+    ['/loyalty-tracker', 4],
     ['/spend-optimizer', 2],
     ['/trip-planner', 7],
     ['/cards', 4],
