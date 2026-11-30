@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { cashbackBuckets, rankCashback, type CashbackBudget } from '@/lib/rewards-cashback'
 import { compareHref } from '@/lib/catalogue-routes'
 import { formatRewardRupees } from '@/lib/rewards-workspace'
+import { SpendReview } from './SpendReview'
 
 export function CashbackComparison({ walletNames }: { walletNames: readonly string[] | null }) {
   const [selected, setSelected] = useState<'all' | 'wallet'>('all')
@@ -20,6 +21,9 @@ export function CashbackComparison({ walletNames }: { walletNames: readonly stri
     <section id="cashback" aria-labelledby="cashback-title" className="ciq-reward-panel scroll-mt-24">
       <h2 id="cashback-title">Compare cashback</h2>
       <p>Estimate rewards across three cards with issuer-checked rules. Enter each eligible purchase in one category.</p>
+      <SpendReview onApply={values => setAmounts(Object.fromEntries(
+        Object.entries(values).map(([key, amount]) => [key, amount ? String(amount) : '']),
+      ))} />
       <fieldset className="ciq-reward-form">
         <legend className="sr-only">Monthly spending in rupees</legend>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -150,6 +150,14 @@
   background: var(--copper);
 }
 
+.ciq-notification-inbox {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 360px;
+  max-height: min(560px, calc(100dvh - 90px));
+}
+
 .ciq-ask-cira {
   min-height: 40px;
   display: inline-flex;
@@ -610,9 +618,15 @@
   }
   .ciq-app-crumb { display: none; }
   .ciq-app-search { height: 38px; }
-  .ciq-app-search kbd,
-  .ciq-app-notifications { display: none; }
+  .ciq-app-search kbd { display: none; }
   .ciq-app-icon { width: 38px; height: 38px; }
+  .ciq-app-notifications { width: 44px; height: 44px; }
+  .ciq-notification-inbox {
+    position: fixed;
+    top: calc(58px + env(safe-area-inset-top));
+    right: 12px;
+    width: min(360px, calc(100vw - 24px));
+  }
   .ciq-ask-cira { width: 38px; min-height: 38px; justify-content: center; padding: 0; }
   .ciq-ask-cira span { display: none; }
 

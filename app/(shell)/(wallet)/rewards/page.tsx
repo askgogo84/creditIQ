@@ -6,6 +6,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { PageHeader } from '@/components/ciq/PageHeader'
 import { CashbackComparison } from '@/components/ciq/rewards/CashbackComparison'
 import { RewardTracker } from '@/components/ciq/rewards/RewardTracker'
+import { ExpertReviews } from '@/components/ciq/rewards/ExpertReviews'
 import { loadWalletCards } from '@/lib/load-wallet-cards'
 import { walletProductName, type RewardsWalletCard } from '@/lib/rewards-workspace'
 import './rewards.css'
@@ -45,6 +46,7 @@ export default function RewardsWorkspace() {
         className="approved-secondary min-h-11" onClick={() => { setWalletError(false); setAttempt(attempt + 1) }}>Retry wallet</button></p>}
       <RewardTracker wallet={wallet} />
       <CashbackComparison walletNames={wallet?.map(walletProductName) ?? null} />
+      <ExpertReviews walletNames={wallet?.map(walletProductName) ?? []} />
       <section id="tools" aria-labelledby="tools-title" className="ciq-reward-panel scroll-mt-24">
         <h2 id="tools-title">More rewards tools</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
