@@ -141,8 +141,9 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
                       <span className="ciq-today-card-source"><small data-verified={card.verified}>{balanceSource}</small><small>{observedDate(card.observedAt)}</small></span>
                     </summary>
                     <div className="ciq-today-card-details">
-                      <p>{card.verified ? (card.source === 'linked' ? 'Balance verified from a linked account.' : 'Balance verified from a saved statement.') : card.selfEntered ?
-                        'Balance entered manually. Upload a recent statement to verify it.' : 'Add a current balance or statement to confirm this card’s rewards.'}</p>
+                      <p>{card.points === null ? 'Add a current balance or statement to confirm this card’s rewards.' :
+                        card.verified ? (card.source === 'linked' ? 'Balance verified from a linked account.' : 'Balance verified from a saved statement.') :
+                          card.selfEntered ? 'Balance entered manually. Upload a recent statement to verify it.' : 'The source of this balance is unavailable.'}</p>
                       {slug && <Link href={'/card/' + slug}>View card terms</Link>}
                       <a href="#dashboard-redemption">See redemption options</a>
                     </div>

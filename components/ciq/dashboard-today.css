@@ -25,6 +25,7 @@
 .ciq-today p { margin: 0; }
 .ciq-today a { color: var(--today-link); }
 .ciq-today-header {
+  background: transparent;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
