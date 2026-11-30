@@ -16,7 +16,7 @@ import { useRewardActions } from './rewards/useRewardActions'
 const deadlineIcons = { bill: CreditCard, expiry: Clock3, waiver: Target, milestone: Target }
 const monthFormat = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', timeZone: 'UTC' })
-const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
 type Deadline = {
   id: string
@@ -40,7 +40,7 @@ export function DashboardDeadlines({ wallet, balancesHidden }: {
       id: row.id, kind: row.kind, name: row.label, date: row.due_date,
       href: '/rewards#reminder-' + row.id, source: 'Your reminder', progress: row,
     })),
-    ...statementRewardExpiries(wallet, today).map(({ card, expiry }) => ({
+    ...statementRewardExpiries(wallet, today).filter(({ expiry }) => expiry >= today).map(({ card, expiry }) => ({
       id: 'statement-' + card.id, kind: 'expiry' as const, name: walletProductName(card), date: expiry,
       href: '/rewards#expiry-' + card.id, source: 'Saved statement',
     })),
@@ -99,6 +99,8 @@ const categories = [
   { value: 'grocery', label: 'Groceries' },
   { value: 'dining', label: 'Dining' },
   { value: 'travel', label: 'Travel' },
+  { value: 'utility', label: 'Utilities' },
+  { value: 'fuel', label: 'Fuel' },
 ] as const
 type Category = (typeof categories)[number]['value']
 
