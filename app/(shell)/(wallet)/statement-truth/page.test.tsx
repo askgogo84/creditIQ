@@ -4,7 +4,7 @@ import StatementTruthPage from './page'
 
 const call = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/authed-fetch', () => ({ authedFetch: call }))
-beforeEach(() => call.mockReset())
+beforeEach(() => { call.mockReset() })
 
 it('sends multipart input, stays busy, and renders extracted zeros distinctly from missing balances', async () => {
   let respond!: (response: Response) => void
