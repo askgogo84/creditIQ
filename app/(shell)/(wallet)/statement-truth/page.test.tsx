@@ -14,6 +14,7 @@ it('sends multipart input, stays busy, and renders extracted zeros distinctly fr
   fireEvent.change(screen.getByLabelText('Credit card statement PDF'), { target: { files: [file] } })
   fireEvent.click(screen.getByRole('button', { name: 'Analyse my statement' }))
   expect(screen.getByRole('button', { name: 'Analysing…' })).toBeDisabled()
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(1))
   const [url, init] = call.mock.calls[0]
   expect(url).toBe('/api/statement-truth')
   expect(init.body.get('statement').name).toBe('synthetic.pdf')
