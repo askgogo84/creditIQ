@@ -14,7 +14,7 @@ function table() {
   ).from('reward_actions')
 }
 
-export function useRewardActions() {
+export function useRewardActions(openOnly = false) {
   const [rows, setRows] = useState<RewardAction[] | null>(null)
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
@@ -22,7 +22,8 @@ export function useRewardActions() {
     setReady(false)
     setError('')
     try {
-      const query = table().select(columns).order('due_date').order('id').limit(maxVisible)
+      const all = table().select(columns)
+      const query = (openOnly ? all.eq('complete', false) : all).order('due_date').order('id').limit(maxVisible)
       const { data, error } = await (signal ? query.abortSignal(signal) : query)
       if (signal?.aborted) return
       if (error || !data) throw new Error('Tracking unavailable')
@@ -31,7 +32,7 @@ export function useRewardActions() {
     } catch {
       if (!signal?.aborted) setError('Your reminders could not be loaded. Please try again.')
     }
-  }, [])
+  }, [openOnly])
 
   useEffect(() => {
     const controller = new AbortController()

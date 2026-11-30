@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowRight, Check, Upload } from 'lucide-react'
@@ -29,6 +29,9 @@ type Card = {
   card_last4?: string
   points_balance: number
   points_currency?: string
+  points_expiry?: string | null
+  statement_date?: string | null
+  imported_at?: string | null
   source: 'statement' | 'manual'
   self_entered?: boolean
 }
@@ -71,7 +74,6 @@ export function WalletView({
   onDeleteCard?: (card: Card) => void
 }) {
   const pathname = usePathname()
-  const cockpitCards = useMemo(() => cards.map(card => ({ ...card, catalogue: catalogueCard(card) })), [cards])
   const [readiness, setReadiness] = useState<Array<{ id: string; cardName: string; readiness: ReturnType<typeof redemptionReadiness> }> | null>(null)
   const [readinessError, setReadinessError] = useState(false)
   useEffect(() => {
@@ -116,7 +118,7 @@ export function WalletView({
   }
 
   if (pathname === '/dashboard') {
-    return <DashboardHome displayName={displayName} cards={cockpitCards} onAddCard={onAddCard} totalPoints={totalPoints} primaryBank={primaryBank} />
+    return <DashboardHome cards={cards} onAddCard={onAddCard} />
   }
 
   return (
