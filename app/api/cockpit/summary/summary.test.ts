@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const auth = vi.hoisted(() => ({ ok: true, userId: 'user-A' }))
 const portfolio = vi.hoisted(() => vi.fn())
+const statementCard = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/api-auth', () => ({
   requireAuth: vi.fn(async () => auth.ok
@@ -12,10 +13,12 @@ vi.mock('@/lib/api-auth', () => ({
 
 vi.mock('@/lib/wallet/decision-portfolio', () => ({
   loadDecisionPortfolio: portfolio,
+  loadDecisionStatementCard: statementCard,
 }))
 
 beforeEach(() => {
   auth.ok = true
+  statementCard.mockReset().mockResolvedValue(null)
   portfolio.mockReset().mockResolvedValue([
     {
       source: 'statement',
@@ -55,6 +58,7 @@ describe('cockpit summary', () => {
   })
 
   it('resolves only a statement represented in the authenticated wallet', async () => {
+    statementCard.mockResolvedValueOnce((await portfolio())[0])
     const { GET } = await import('./route')
     const own = await GET(new Request('http://localhost/api/cockpit/summary?statement=statement-A') as any)
     const wallet = await own.json()
@@ -63,6 +67,8 @@ describe('cockpit summary', () => {
     const other = await GET(new Request('http://localhost/api/cockpit/summary?statement=statement-B') as any)
     expect((await other.json()).statementCardId).toBeNull()
     expect(portfolio).toHaveBeenCalledWith('user-A')
+    expect(statementCard).toHaveBeenCalledWith('user-A', 'statement-A')
+    expect(statementCard).toHaveBeenCalledWith('user-A', 'statement-B')
   })
 
   it('derives totals and provenance from the authenticated wallet only', async () => {

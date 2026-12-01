@@ -1,6 +1,6 @@
 import { requireAuth } from '@/lib/api-auth'
 import { NextRequest, NextResponse } from 'next/server'
-import { loadDecisionPortfolio } from '@/lib/wallet/decision-portfolio'
+import { loadDecisionPortfolio, loadDecisionStatementCard } from '@/lib/wallet/decision-portfolio'
 import { redemptionReadiness, walletCardKey } from '@/lib/redemption-engine/readiness'
 import { calculateAdvisor } from '@/lib/redemption-engine/advisor'
 import { SeededRateProvider, type RateResult } from '@/lib/hotels/providers/rates'
@@ -16,14 +16,21 @@ export async function POST(req: NextRequest) {
     body = await req.json()
     if (!body || Array.isArray(body) || typeof body !== 'object') throw new Error()
     // Reject legacy rankings/financial overrides rather than endorsing them.
-    if (Object.keys(body).some(key => !['walletCardId', 'cardId', 'bookingId'].includes(key))) throw new Error()
+    if (Object.keys(body).some(key => !['walletCardId', 'cardId', 'bookingId', 'statementId'].includes(key))) throw new Error()
     if (typeof (body.walletCardId ?? body.cardId) !== 'string') throw new Error()
     if (body.bookingId !== undefined && typeof body.bookingId !== 'string') throw new Error()
+    if (body.statementId !== undefined &&
+      (typeof body.statementId !== 'string' || !body.statementId || typeof body.walletCardId !== 'string' || !body.walletCardId)) throw new Error()
   } catch {
     return NextResponse.json({ error: 'Provide a wallet card identity and optional captured booking ID; financial overrides are not accepted.' }, { status: 400 })
   }
   try {
-    const portfolio = await loadDecisionPortfolio(gate.userId)
+    const statementCard = typeof body.statementId === 'string'
+      ? await loadDecisionStatementCard(gate.userId, body.statementId)
+      : null
+    const portfolio = body.statementId
+      ? (statementCard ? [statementCard] : [])
+      : await loadDecisionPortfolio(gate.userId)
     const matches = portfolio.filter(card => body.walletCardId
       ? walletCardKey(card) === body.walletCardId
       : redemptionReadiness(card).cardId === body.cardId)

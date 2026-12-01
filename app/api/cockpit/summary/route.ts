@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/api-auth'
-import { loadDecisionPortfolio } from '@/lib/wallet/decision-portfolio'
+import { loadDecisionPortfolio, loadDecisionStatementCard } from '@/lib/wallet/decision-portfolio'
 import { railsForCard } from '@/lib/redemption-rails/registry'
 import { supplementalRailsForCard } from '@/lib/redemption-rails/supplemental-rails'
 import { amexExactRailsForCard } from '@/lib/redemption-rails/amex-exact-rails'
@@ -43,12 +43,16 @@ export async function GET(req: NextRequest) {
   if (!gate.ok) return gate.res
 
   try {
-    const requestedStatementId = new URL(req.url).searchParams.get('statement');
-    const portfolio = await loadDecisionPortfolio(gate.userId)
-    const statementCard = requestedStatementId
-      ? portfolio.find(card => card.statementImportId === requestedStatementId)
-      : undefined
-    const cards = portfolio.map(card => {
+    const requestedStatementId = new URL(req.url).searchParams.get('statement')
+    const [portfolio, statementCard] = await Promise.all([
+      loadDecisionPortfolio(gate.userId),
+      requestedStatementId ? loadDecisionStatementCard(gate.userId, requestedStatementId) : null,
+    ])
+    const statementCardId = statementCard ? walletCardKey(statementCard) : null
+    const selectedPortfolio = statementCard
+      ? [statementCard, ...portfolio.filter(card => walletCardKey(card) !== statementCardId)]
+      : portfolio
+    const cards = selectedPortfolio.map(card => {
       const readiness = redemptionReadiness(card)
       const catalogue = SEED_CARDS.find(c => c.id === readiness.cardId)
       const partners = partnersFor(card)
@@ -78,7 +82,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       cards,
-      ...(requestedStatementId ? { statementCardId: statementCard ? walletCardKey(statementCard) : null } : {}),
+      ...(requestedStatementId ? { statementCardId } : {}),
       availability: cards.some(card => card.points === null) ? 'partial' : 'available',
       walletValuation: { state: 'unavailable', valueInr: null, reason: 'Value depends on the redemption and booking.' },
       summary: {
@@ -114,7 +118,7 @@ export async function GET(req: NextRequest) {
         { kicker: 'Curious what CIRA can do?', action: 'Ask a question', intent: 'cira' },
       ],
       generatedAt: new Date().toISOString(),
-    })
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('cockpit summary failed', error)
     return NextResponse.json({ error: 'Wallet summary could not be loaded. Please retry.' }, { status: 500 })
