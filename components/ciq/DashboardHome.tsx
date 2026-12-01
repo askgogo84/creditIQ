@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ChevronDown, CreditCard, Eye, EyeOff, Plane, Plus, Upload } from 'lucide-react'
+import { ArrowRight, ChevronDown, CreditCard, Eye, EyeOff, Plane, Plus, ShieldCheck, Upload } from 'lucide-react'
 import { authedFetch } from '@/lib/authed-fetch'
 import { withRequestTimeout } from '@/lib/request-timeout'
 import { displayRewardDate, indiaToday, rewardDate, walletProductName, type RewardsWalletCard } from '@/lib/rewards-workspace'
@@ -32,6 +32,7 @@ type DashboardCard = {
   selfEntered: boolean
   source?: string
   observedAt?: string | null
+  last4?: string | null
   catalogueId?: string | null
   partners?: string[]
   readiness?: ReturnType<typeof redemptionReadiness>
@@ -83,6 +84,7 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
     }
   })
   const verifiedCount = cards.filter(card => card.verified).length
+  const hasWallet = cards.length > 0
   const verifiedPercent = cards.length ? Math.round(100 * verifiedCount / cards.length) : 0
   const selected = cards.find(card => card.id === focused) ?? cards[0]
   const readiness = selected?.readiness
@@ -93,9 +95,10 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
         <div>
           <time dateTime={today}>{displayRewardDate(today)}</time>
           <h1>Today</h1>
-          <p>Stay on top of dates, pick a card for your next purchase, and check your balances.</p>
+          <p>Your card balances, upcoming deadlines and rewards in one place.</p>
         </div>
         <div className="ciq-today-header-actions">
+          <Link href="/upload-statement"><Upload size={17} aria-hidden="true" /> Upload statement</Link>
           <button type="button" aria-label="Hide balances" aria-pressed={balancesHidden} onClick={() => setBalancesHidden(hidden => !hidden)}>
             {balancesHidden ? <EyeOff size={17} /> : <Eye size={17} />} {balancesHidden ? 'Show balances' : 'Hide balances'}
           </button>
@@ -103,33 +106,37 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
         </div>
       </header>
 
-      <div className="ciq-today-columns">
-        <DashboardDeadlines wallet={savedCards} balancesHidden={balancesHidden} />
-        <DashboardCashback wallet={cards.map(card => card.cardName)} />
-      </div>
-
-      <section className="ciq-today-panel ciq-today-wallet" aria-labelledby="today-wallet">
+      <section className="ciq-today-panel ciq-today-wallet" id="dashboard-wallet" aria-labelledby="today-wallet">
         <div className="ciq-today-wallet-heading">
           <div className="ciq-today-panel-heading">
             <span className="ciq-today-icon"><CreditCard size={20} aria-hidden="true" /></span>
             <div>
               <h2 id="today-wallet">My cards</h2>
-              {!!cards.length && <p>{cards.length} saved · {verifiedPercent}% verified by card count</p>}
+              {hasWallet && <p>{cards.length} saved {cards.length === 1 ? 'card' : 'cards'}</p>}
             </div>
           </div>
           <Link className="ciq-today-text-link" href="/wallet">Manage wallet <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
-        {cards.length ? (
+        {hasWallet && (
+          <div className="ciq-today-verification">
+            <ShieldCheck size={19} aria-hidden="true" />
+            <div>
+              <p><strong>{verifiedPercent}% verified</strong> · {verifiedCount} of {cards.length} saved {cards.length === 1 ? 'card' : 'cards'}</p>
+              <meter min={0} max={cards.length} value={verifiedCount} aria-label="Cards with verified balances" aria-valuetext={`${verifiedCount} of ${cards.length} cards have verified balances`} />
+            </div>
+          </div>
+        )}
+        {hasWallet ? (
           <ul className="ciq-today-card-grid">
             {cards.map(card => {
               const slug = SEED_CARDS.find(product => product.id === card.catalogueId)?.slug
               const balanceSource = card.points === null ? 'Balance unknown' : card.verified ? 'Verified' : card.selfEntered ? 'Self-entered' : 'Source unavailable'
               return (
                 <li key={card.id}>
-                  <details className="ciq-today-card" onToggle={event => { if (event.currentTarget.open) setFocused(card.id) }}>
+                  <details className="ciq-today-card" data-selected={selected?.id === card.id} onToggle={event => { if (event.currentTarget.open) setFocused(card.id) }}>
                     <summary>
                       <span className="ciq-today-card-art" aria-hidden="true">
-                        <CardArt card={{ name: card.cardName, slug: slug ?? '' }} width={100} height={63}>
+                        <CardArt card={{ name: card.cardName, slug: slug ?? '' }} width={160} height={101}>
                           <CreditCard size={25} />
                         </CardArt>
                       </span>
@@ -145,7 +152,7 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
                         card.verified ? (card.source === 'linked' ? 'Balance verified from a linked account.' : 'Balance verified from a saved statement.') :
                           card.selfEntered ? 'Balance entered manually. Upload a recent statement to verify it.' : 'The source of this balance is unavailable.'}</p>
                       {slug && <Link href={'/card/' + slug}>View card terms</Link>}
-                      <a href="#dashboard-redemption">See redemption options</a>
+                      <a href="#dashboard-redemption" onClick={() => setFocused(card.id)}>See redemption options</a>
                     </div>
                   </details>
                 </li>
@@ -153,15 +160,27 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
             })}
           </ul>
         ) : <p className="ciq-today-empty">Your wallet is empty. Add a card or upload a statement to see its balance here.</p>}
-        <Link href="/upload-statement" className="ciq-today-text-link"><Upload size={16} aria-hidden="true" /> Upload a statement</Link>
       </section>
+
+      <div className="ciq-today-columns">
+        <DashboardDeadlines wallet={savedCards} balancesHidden={balancesHidden} />
+        <DashboardCashback wallet={cards.map(card => card.cardName)} />
+      </div>
 
       <div className="ciq-today-columns ciq-today-secondary">
         <section className="ciq-today-panel" id="dashboard-redemption" aria-labelledby="today-redemption">
           <div className="ciq-today-panel-heading">
             <span className="ciq-today-icon"><Plane size={20} aria-hidden="true" /></span>
-            <div><h2 id="today-redemption">Explore your redemption options</h2>{selected && <p>{selected.cardName}</p>}</div>
+            <div><h2 id="today-redemption">Explore your redemption options</h2></div>
           </div>
+          {selected && (
+            <label className="ciq-today-redemption-card">
+              <span>Card to redeem with</span>
+              <select value={selected.id} onChange={event => setFocused(event.target.value)}>
+                {cards.map(card => <option key={card.id} value={card.id}>{card.cardName}{card.last4 && !balancesHidden ? ` · •••• ${card.last4}` : ''}</option>)}
+              </select>
+            </label>
+          )}
           <p role="status">
             {loading ? 'Loading redemption readiness…' : !summary ? 'We could not load redemption readiness.' :
               summary.availability === 'partial' ? 'Partial wallet: some balances are unknown.' :
@@ -175,6 +194,7 @@ export function DashboardHome({ cards: savedCards, onAddCard }: { cards: SavedCa
           {!!readiness?.blockers.length && <ul className="ciq-today-blockers">{readiness.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>}
           {!!selected?.partners?.length && <p>{selected.partners.join(' · ')}</p>}
           {readiness?.coverage && <RedemptionCoverage routes={readiness.coverage} />}
+          <Link className="ciq-today-text-link" href="/optimize">Open points optimiser <ArrowRight size={16} aria-hidden="true" /></Link>
           <Link className="ciq-today-text-link" href="/trip-planner">Plan a trip <ArrowRight size={16} aria-hidden="true" /></Link>
           <Link className="ciq-today-text-link" href="/transfer-partners">Explore transfer partners <ArrowRight size={16} aria-hidden="true" /></Link>
         </section>
