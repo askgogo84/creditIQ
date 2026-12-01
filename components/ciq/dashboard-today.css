@@ -1,9 +1,11 @@
 .ciq-today {
   --today-ink: #16283b;
   --today-muted: #4a5b6b;
-  --today-line: #d8e1e5;
-  --today-link: #27565b;
-  --today-focus: #0e6f78;
+  --today-line: #e6dcd3;
+  --today-copper: #a25b3b;
+  --today-copper-deep: #854326;
+  --today-link: #854326;
+  --today-focus: #9b5133;
   --today-mint: #e7f2ee;
   max-width: 1380px;
   margin-inline: auto;
@@ -15,7 +17,7 @@
   overflow-wrap: anywhere;
 }
 
-.ciq-today a:focus-visible, .ciq-today button:focus-visible, .ciq-today input:focus-visible,
+.ciq-today a:focus-visible, .ciq-today button:focus-visible, .ciq-today input:focus-visible, .ciq-today select:focus-visible,
 .ciq-today summary:focus-visible, .ciq-today-categories label:has(input:focus-visible) span {
   outline: 3px solid var(--today-focus);
   outline-offset: 3px;
@@ -25,27 +27,29 @@
 .ciq-today p { margin: 0; }
 .ciq-today a { color: var(--today-link); }
 .ciq-today-header {
-  background: transparent;
+  background: linear-gradient(112deg, #fff 30%, #fbf0e8 100%);
+  border: 1px solid var(--today-line);
+  border-radius: 22px;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 14px 24px;
   align-items: end;
-  padding: 4px 2px 10px;
+  padding: clamp(17px, 3vw, 32px);
 }
 .ciq-today-header time { display: block; font-size: 13px; color: var(--today-muted); font-weight: 600; }
 .ciq-today .ciq-today-header h1 {
   color: var(--today-ink);
   font-family: var(--cq-font-display), Georgia, serif;
   font-weight: 500;
-  font-size: clamp(44px, 5vw, 76px);
+  font-size: clamp(46px, 5vw, 70px);
   letter-spacing: -.045em;
   line-height: .95;
   margin: 7px 0 3px;
 }
 .ciq-today-header p { color: var(--today-muted); max-width: 52ch; }
 .ciq-today-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.ciq-today-header-actions button {
+.ciq-today-header-actions button, .ciq-today-header-actions a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -56,10 +60,11 @@
   border: 1px solid var(--today-line);
   padding: 8px 13px;
   font-weight: 600;
+  text-decoration: none;
 }
-.ciq-today-header-actions .ciq-today-primary { background: #173549; color: #fff; border-color: #173549; }
-.ciq-today-header-actions button:hover { background: #edf4f4; }
-.ciq-today-header-actions .ciq-today-primary:hover { background: #234b56; }
+.ciq-today-header-actions .ciq-today-primary { background: var(--today-copper-deep); color: #fff; border-color: var(--today-copper-deep); }
+.ciq-today-header-actions button:hover, .ciq-today-header-actions a:hover { background: #fbf0e8; }
+.ciq-today-header-actions .ciq-today-primary:hover { background: #71361d; }
 .ciq-today-columns { display: grid; gap: inherit; align-items: start; }
 .ciq-today-panel {
   min-width: 0;
@@ -214,23 +219,57 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.ciq-today-verification {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #dce9e0;
+  border-radius: 12px;
+  background: #f4f9f5;
+  color: #285644;
+  font-size: 13px;
+}
+.ciq-today-verification > div { flex: 1; min-width: 0; }
+.ciq-today-verification meter {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: 12px;
+  accent-color: #368261;
+}
+.ciq-today-verification meter::-webkit-meter-bar { background: #dce9e0; border: 0; }
+.ciq-today-verification meter::-webkit-meter-optimum-value { background: #368261; }
+.ciq-today-verification meter::-moz-meter-bar { background: #368261; }
+.ciq-today-redemption-card { display: grid; gap: 5px; margin: 0 0 12px; color: var(--today-ink); font-weight: 600; }
+.ciq-today-redemption-card select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--today-line);
+  border-radius: 9px;
+  padding: 7px 10px;
+  background-color: #fbf7f2;
+  color: inherit;
+}
 .ciq-today-wallet-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 0 14px; }
 .ciq-today-card-grid { display: grid; gap: 10px; }
 .ciq-today-card {
   height: fit-content;
   border: 1px solid var(--today-line);
   border-radius: 12px;
-  background: #f8fafb;
+  background: linear-gradient(145deg, #fff 30%, #faf5f0);
 }
 .ciq-today-card summary {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 17px;
-  gap: 6px 10px;
+  grid-template-columns: 76px minmax(0, 1fr) 17px;
+  gap: 8px 10px;
   align-items: center;
-  padding: 12px;
+  padding: 14px;
   border-radius: inherit;
 }
-.ciq-today-card summary:hover { background: #eef4f5; }
+.ciq-today-card summary:hover { background: #fcf2eb; }
+.ciq-today-card[data-selected=true] { border-color: #bd846b; }
 .ciq-today-card-art {
   display: grid;
   place-items: center;
@@ -242,7 +281,7 @@
 }
 .ciq-today-card-name { display: grid; gap: 1px; line-height: 1.22; }
 .ciq-today-card-name small, .ciq-today-card-source small { color: var(--today-muted); font-size: 12px; }
-.ciq-today-card-balance { grid-column: 1 / -1; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.ciq-today-card-balance { grid-column: 1 / -1; font-size: clamp(21px, 2vw, 28px); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.02em; }
 .ciq-today-card-balance small { color: var(--today-muted); font-size: 13px; font-weight: 400; letter-spacing: normal; }
 .ciq-today-card-source { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 2px 7px; }
 .ciq-today-card-source small[data-verified=true] { color: #116149; font-weight: 600; }
