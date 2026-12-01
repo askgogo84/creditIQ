@@ -20,9 +20,9 @@ function statementTableMock() {
     select: () => chain,
     eq: () => chain,
     limit: async () => ({ data: [], error: null }),
-    insert: async (row: any) => {
+    insert: (row: any) => {
       captured.upserts.push(row);
-      return { error: null };
+      return { select: () => ({ single: async () => ({ data: { id: 'statement-A' }, error: null }) }) };
     },
     update: (row: any) => ({
       eq: async () => {
@@ -57,9 +57,10 @@ vi.mock('unpdf', () => ({
 }));
 
 // Claude returns a clean points payload so the save path is reached.
+const ai = vi.hoisted(() => ({ points: 5000 as number | null }));
 vi.mock('@/lib/ai', () => ({
   MODELS: { sonnet: 'claude-sonnet' },
-  callClaude: async () => ({ ok: true, text: JSON.stringify({ bank: 'HDFC', card_name: 'Regalia', points_balance: 5000 }) }),
+  callClaude: async () => ({ ok: true, text: JSON.stringify({ bank: 'HDFC', card_name: 'Regalia', points_balance: ai.points }) }),
 }));
 
 function upload(userIdField: string | null, auth?: string) {
@@ -72,7 +73,7 @@ function upload(userIdField: string | null, auth?: string) {
   return new Request('http://localhost/api/parse-statement', { method: 'POST', headers, body: fd }) as any;
 }
 
-beforeEach(() => { captured.upserts = []; });
+beforeEach(() => { captured.upserts = []; ai.points = 5000; });
 
 describe('parse-statement IDOR', () => {
   it('saves under the token identity and IGNORES a body userId for another user', async () => {
@@ -82,6 +83,7 @@ describe('parse-statement IDOR', () => {
     expect(captured.upserts).toHaveLength(1);
     expect(captured.upserts[0].user_id).toBe('user-A');
     expect(captured.upserts[0].user_id).not.toBe('user-VICTIM');
+    expect((await res.json()).statementImportId).toBe('statement-A');
   });
 
   it('does NOT save for an anonymous upload even if a body userId is supplied', async () => {
@@ -89,5 +91,16 @@ describe('parse-statement IDOR', () => {
     const res = await POST(upload('user-VICTIM'));
     expect(res.status).toBe(200);            // still parses
     expect(captured.upserts).toHaveLength(0); // but never persists
+    expect((await res.json()).statementImportId).toBeNull();
+  });
+
+  it('saves a confirmed zero closing balance and leaves an unknown balance unsaved', async () => {
+    const { POST } = await import('@/app/api/parse-statement/route');
+    ai.points = 0;
+    expect((await (await POST(upload(null, 'Bearer tokenA'))).json()).statementImportId).toBe('statement-A');
+    expect(captured.upserts[0].points_balance).toBe(0);
+    ai.points = null;
+    expect((await (await POST(upload(null, 'Bearer tokenA'))).json()).statementImportId).toBeNull();
+    expect(captured.upserts).toHaveLength(1);
   });
 });

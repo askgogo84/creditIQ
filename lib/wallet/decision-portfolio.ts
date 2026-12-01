@@ -15,9 +15,11 @@ export type DecisionWalletCard = {
   // True when an AA-linked balance was combined with a named statement/manual
   // identity for the same bank + last4. The name is never guessed from AA alone.
   linkedBalanceMerged: boolean
+  statementImportId?: string
 }
 
 type StatementRow = {
+  id?: string
   bank?: string | null
   card_name?: string | null
   card_last4?: string | null
@@ -130,6 +132,7 @@ export function buildDecisionPortfolio(input: DecisionPortfolioInput): DecisionW
     if (current?.source === 'statement' && (observed.get(key) ?? 0) >= rowTime) continue
     map.set(key, {
       source: 'statement', bank, cardName, last4,
+      statementImportId: row.id,
       points: safePoints(row.points_balance),
       pointsCurrency: clean(row.points_currency) || 'Points',
       verified: row.self_entered !== true && safePoints(row.points_balance) !== null,
@@ -194,7 +197,7 @@ export async function loadDecisionPortfolio(userId: string): Promise<DecisionWal
   const sb = service()
   const [stmt, manual, consents] = await Promise.all([
     sb.from('statement_imports')
-      .select('bank, card_name, card_last4, points_balance, points_currency, self_entered, statement_date, imported_at')
+      .select('id, bank, card_name, card_last4, points_balance, points_currency, self_entered, statement_date, imported_at')
       .eq('user_id', userId)
       .order('imported_at', { ascending: false }),
     sb.from('manual_cards')

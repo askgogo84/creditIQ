@@ -66,6 +66,7 @@ export default function UploadStatementPage() {
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [statementImportId, setStatementImportId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [needsPassword, setNeedsPassword] = useState(false);
   const [pwdHint, setPwdHint] = useState('');
@@ -74,6 +75,7 @@ export default function UploadStatementPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
   const [manualPoints, setManualPoints] = useState('');
+  const [savingPoints, setSavingPoints] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const { ref: resultsRef, scrollToResults } = useScrollToResults();
 
@@ -95,7 +97,7 @@ export default function UploadStatementPage() {
 
   const handleFile = (f: File) => {
     if (f.size > 10 * 1024 * 1024) { setError('File too large -- max 10MB'); return; }
-    setFile(f); setError(''); setResult(null); setNeedsPassword(false);
+    setFile(f); setError(''); setResult(null); setStatementImportId(null); setNeedsPassword(false);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -128,7 +130,8 @@ export default function UploadStatementPage() {
         setError(data.error || 'Failed to parse statement');
       } else {
         setResult(data.data);
-        if (userId) setSavedCount(c => c + 1);
+        setStatementImportId(data.statementImportId ?? null);
+        if (data.statementImportId) setSavedCount(c => c + 1);
         scrollToResults();
       }
     } catch (e: any) { setError(e.message); }
@@ -136,35 +139,52 @@ export default function UploadStatementPage() {
   };
 
   const handleSaveManualPoints = async () => {
-    const val = parseInt(manualPoints || '0');
-    if (!val || val <= 0) return;
-    if (userId) {
+    const val = Number(manualPoints);
+    if (savingPoints || !manualPoints.trim() || !Number.isSafeInteger(val) || val < 0) return;
+    if (!userId || !result?.card_name?.trim()) return;
+    setSavingPoints(true);
+    setError('');
+    try {
       const sb = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL || '',
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
       );
-      const { error: saveError } = await sb.from('statement_imports').upsert({
-        user_id: userId,
-        bank: result?.bank || selectedBank?.id,
-        card_name: result?.card_name,
-        card_last4: result?.card_last4,
+      const bank = result.bank || selectedBank?.id;
+      const cardName = result.card_name.trim();
+      const last4 = /^\d{4}$/.test(result.card_last4) ? result.card_last4 : null;
+      let match = sb.from('statement_imports').select('id').eq('user_id', userId).eq('bank', bank);
+      match = last4 ? match.eq('card_last4', last4) : match.is('card_last4', null).eq('card_name', cardName);
+      const existing = await match.order('imported_at', { ascending: false }).limit(1);
+      if (existing.error) throw existing.error;
+      const existingId = existing.data[0]?.id;
+      const values = {
+        bank,
+        card_name: cardName,
         points_balance: val,
-        points_currency: result?.points_currency || 'Reward Points',
+        points_currency: result.points_currency || 'Reward Points',
         confidence: 'manual',
+        self_entered: true,
         imported_at: new Date().toISOString(),
-      });
-      if (saveError) {
-        setError('The balance could not be saved. Please retry.');
-        return;
-      }
-      setSavedCount(c => c + 1);
+      };
+      const write = existingId
+        ? sb.from('statement_imports').update(values).eq('id', existingId).eq('user_id', userId)
+        : sb.from('statement_imports').insert({ ...values, user_id: userId, card_last4: last4 });
+      const saved = await write.select('id').single();
+      if (saved.error || !saved.data?.id) throw new Error('Balance save failed');
+      setStatementImportId(saved.data.id);
+      if (!existingId) setSavedCount(c => c + 1);
+      setResult({ ...result, points_balance: val, confidence: 'manual' });
+      setManualPoints('');
+    } catch {
+      setError('The balance could not be saved. Please retry.');
+    } finally {
+      setSavingPoints(false);
     }
-    setResult({ ...result, points_balance: val });
-    setManualPoints('');
   };
 
   const resetForAnother = () => {
     setResult(null); setFile(null);
+    setStatementImportId(null);
     setNeedsPassword(false); setError('');
     setSelectedBank(null); setManualPoints('');
     setPdfPassword(''); setShowPwd(false);
@@ -323,7 +343,7 @@ export default function UploadStatementPage() {
                   <div>
                     <div className="font-medium" style={{ color: 'var(--text)' }}>
                       {result.customer_name ? `${result.customer_name}'s ` : ''}{result.bank || selectedBank?.name}
-                      {userId && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: 'color-mix(in srgb, var(--emerald) 15%, transparent)', color: 'var(--emerald)' }}>Saved</span>}
+                      {statementImportId && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: 'color-mix(in srgb, var(--emerald) 15%, transparent)', color: 'var(--emerald)' }}>Saved</span>}
                     </div>
                     <div className="text-xs" style={{ color: 'var(--text-dim)' }}>
                       {result.card_name}{result.card_last4 ? ` . ${result.card_last4}` : ''} . {result.confidence} confidence
@@ -344,12 +364,12 @@ export default function UploadStatementPage() {
                 ) : (
                   <div className="p-4 rounded-xl" style={{ background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)' }}>
                     <div className="text-[10px] font-mono uppercase tracking-widest mb-2" style={{ color: 'var(--text-dim)' }}>
-                      Points not found &mdash; enter manually
+                      Closing balance not found
                     </div>
                     <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
                       Check your bank app or net banking for your current {result.points_currency || 'reward points'} balance.
                     </p>
-                    <div className="flex gap-2">
+                    {userId && result.card_name?.trim() && <div className="flex gap-2">
                       <input
                         type="number"
                         placeholder="e.g. 12500"
@@ -360,13 +380,13 @@ export default function UploadStatementPage() {
                       />
                       <button
                         onClick={handleSaveManualPoints}
-                        disabled={!manualPoints || parseInt(manualPoints) <= 0}
+                        disabled={savingPoints || !manualPoints.trim() || !Number.isSafeInteger(Number(manualPoints)) || Number(manualPoints) < 0}
                         className="text-sm px-4"
                         style={{ ...GOLD_BTN, padding: '10px 16px', opacity: !manualPoints || parseInt(manualPoints) <= 0 ? 0.5 : 1 }}
                       >
-                        Save
+                        {savingPoints ? 'Saving…' : 'Save'}
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 )}
               </div>
@@ -378,17 +398,21 @@ export default function UploadStatementPage() {
                 <Link href="/dashboard" className="text-sm flex items-center justify-center gap-1.5" style={{ ...GHOST_BTN, textDecoration: 'none', boxSizing: 'border-box' }}>
                   My Wallet <ArrowRight className="w-4 h-4" />
                 </Link>
-                <Link href={`/optimize?bank=${result.bank}&points=${result.points_balance}`}
+                {statementImportId && <Link href={`/optimize?statement=${encodeURIComponent(statementImportId)}`}
                   className="text-sm flex items-center justify-center gap-1.5"
                   style={{ ...GOLD_BTN, textDecoration: 'none', boxSizing: 'border-box' }}>
                   <Zap className="w-4 h-4" /> Optimize points
-                </Link>
+                </Link>}
               </div>
+
+              {userId && !statementImportId && !result.card_name?.trim() && (
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>We couldn’t identify the card on this statement. Add the card in My Wallet to use the points optimiser.</p>
+              )}
 
               {!userId && (
                 <div className="rounded-xl p-4 border text-center" style={{ borderColor: 'color-mix(in srgb, var(--accent) 25%, transparent)', background: 'color-mix(in srgb, var(--accent) 6%, transparent)' }}>
                   <p className="text-sm mb-2" style={{ color: 'var(--text)' }}>Sign in to save these points to your dashboard</p>
-                  <Link href="/login" className="text-sm inline-flex items-center gap-1.5" style={{ ...GOLD_BTN, textDecoration: 'none', boxSizing: 'border-box' }}>
+                  <Link href="/login?next=%2Fupload-statement" className="text-sm inline-flex items-center gap-1.5" style={{ ...GOLD_BTN, textDecoration: 'none', boxSizing: 'border-box' }}>
                     <LogIn className="w-4 h-4" /> Sign in with Google
                   </Link>
                 </div>

@@ -71,7 +71,7 @@ const EXTRACT_INSTRUCTIONS = `Extract ONLY these fields as JSON:
   "customer_name": "first name only",
   "confidence": "high / medium / low"
 }
-For points_balance: use the closing/total balance shown in the Reward Points summary box. If no summary box exists, sum all the reward points earned from individual transactions (the +XXX values). Never return null if any points data exists. NEVER output full card numbers. Return ONLY the JSON.`;
+For points_balance: use the closing/total rewards balance on the statement, including zero. Return null if a closing balance is not shown. Points earned from individual transactions or during the statement period are not the closing balance. NEVER output full card numbers. Return ONLY the JSON.`;
 
 export async function POST(req: NextRequest) {
   try {
@@ -152,12 +152,19 @@ export async function POST(req: NextRequest) {
     const out = ai.text || '{}';
     let parsed: any = {};
     try { parsed = JSON.parse(out.replace(/```json|```/g, '').trim()); } catch {}
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
+    if (!Number.isSafeInteger(parsed.points_balance) || parsed.points_balance < 0) parsed.points_balance = null;
+    if (typeof parsed.card_name !== 'string') parsed.card_name = null;
+    if (typeof parsed.card_last4 !== 'string' || !/^\d{4}$/.test(parsed.card_last4)) parsed.card_last4 = null;
 
     const sUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const sKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (sUrl && sKey && userId && parsed.points_balance) {
+    let statementImportId: string | null = null;
+    if (userId && typeof parsed.card_name === 'string' && parsed.card_name.trim() &&
+      Number.isSafeInteger(parsed.points_balance) && parsed.points_balance >= 0) {
+      if (!sUrl || !sKey) return NextResponse.json({ error: 'Statement saving is temporarily unavailable.' }, { status: 503 });
       const { createClient } = await import('@supabase/supabase-js');
-      const sb = createClient(sUrl, sKey);
+      const sb = createClient(sUrl, sKey, { auth: { persistSession: false } });
       // A re-upload must UPDATE the card in place and RE-VERIFY it (self_entered:false) so a
       // previously hand-edited (demoted) row earns back the green Verified badge (migration 007).
       // We CAN'T use upsert(onConflict:'user_id,card_last4'): the unique index idx_stmt_user_card
@@ -185,23 +192,26 @@ export async function POST(req: NextRequest) {
         else existingId = found.data?.[0]?.id ?? null;
       }
       if (!saveErr) {
-        ({ error: saveErr } = existingId
-          ? await sb.from('statement_imports').update(shared).eq('id', existingId)
-          : await sb.from('statement_imports').insert({ user_id: userId, card_last4: parsed.card_last4, ...shared }));
+        const write = existingId
+          ? sb.from('statement_imports').update(shared).eq('id', existingId).eq('user_id', userId)
+          : sb.from('statement_imports').insert({ user_id: userId, card_last4: parsed.card_last4, ...shared });
+        const saved = await write.select('id').single();
+        saveErr = saved.error;
+        statementImportId = saved.data?.id ?? null;
       }
       // A SWALLOWED save error is the worst failure on a money surface: the UI would show
       // "Saved · <confidence> · <points>" while nothing persisted. If the write fails, SAY so —
       // never claim success for a save that didn't happen. The client (upload-statement) shows
       // this as an error and does NOT render the "Saved" badge on a non-ok response.
-      if (saveErr) {
-        console.error('parse-statement save error:', saveErr.code, saveErr.message);
+      if (saveErr || !statementImportId) {
+        console.error('parse-statement save error:', saveErr?.code ?? 'missing_saved_id');
         return NextResponse.json({
           error: "We read your statement, but couldn't save it just now. Please try again in a moment.",
         }, { status: 502 });
       }
     }
 
-    return NextResponse.json({ success: true, data: parsed });
+    return NextResponse.json({ success: true, data: parsed, statementImportId });
   } catch (e: any) {
     // Never echo raw error text to the client, and never log the password/statement.
     console.error('parse-statement error:', e?.message);
