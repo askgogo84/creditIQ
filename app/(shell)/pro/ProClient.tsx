@@ -6,7 +6,7 @@ import { CiqTheme } from '@/components/ciq/ThemeProvider';
 import { authedFetch } from '@/lib/authed-fetch';
 import { SectionTabs } from '@/components/ciq/SectionTabs';
 import { PLANS as ORDER_PLANS } from '@/lib/plans';
-import { startOrderCheckout } from '@/lib/checkout';
+import { loadRazorpayCheckout, startOrderCheckout } from '@/lib/checkout';
 
 type PlanKey = 'monthly' | 'sixmonth' | 'twelvemonth';
 type PlanDisplay = { label: string; rupees: number; per: string; note: string; effective: string };
@@ -45,12 +45,6 @@ const FEATURES: { label: string; free: boolean; pro: boolean }[] = [
   { label: 'Priority redemption alerts', free: false, pro: true },
 ];
 
-declare global {
-  interface Window {
-    Razorpay?: any;
-  }
-}
-
 export default function ProClient({ ordersMode }: { ordersMode: boolean }) {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -70,15 +64,6 @@ export default function ProClient({ ordersMode }: { ordersMode: boolean }) {
       if (!user) { router.replace('/login'); return; }
       setUser(user);
     });
-    // load Razorpay checkout script
-    const id = 'razorpay-checkout-js';
-    if (!document.getElementById(id)) {
-      const s = document.createElement('script');
-      s.id = id;
-      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      s.async = true;
-      document.body.appendChild(s);
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -97,6 +82,8 @@ export default function ProClient({ ordersMode }: { ordersMode: boolean }) {
 
   // ---- SUBSCRIPTION path (RAZORPAY_MODE unset): unchanged recurring mandate.
   const upgradeViaSubscription = async () => {
+    setMsg('Opening secure checkout…');
+    const Razorpay = await loadRazorpayCheckout();
     // Server allowlists the plan and stamps user_id into subscription notes.
     const subRes = await authedFetch('/api/razorpay/create-subscription', {
       method: 'POST',
@@ -114,13 +101,7 @@ export default function ProClient({ ordersMode }: { ordersMode: boolean }) {
       setBusy(false);
       return;
     }
-    if (!window.Razorpay) {
-      setMsg('Checkout still loading. Try again in a moment.');
-      setBusy(false);
-      return;
-    }
-
-    const rzp = new window.Razorpay({
+    const rzp = new Razorpay({
       key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
       subscription_id: sub.subscription_id,
       name: 'CreditIQ Pro',
@@ -156,6 +137,7 @@ export default function ProClient({ ordersMode }: { ordersMode: boolean }) {
       setBusy(false);
     });
     rzp.open();
+    setMsg(null);
   };
 
   const handleUpgrade = async () => {

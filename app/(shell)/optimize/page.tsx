@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect, Suspense } from 'react';
 import { DesignFooter } from '@/components/design/Footer';
 import { CreditCard3D } from '@/components/design/CreditCard3D';
@@ -14,10 +15,15 @@ import { SectionTabs } from '@/components/ciq/SectionTabs';
 import './redemption-advisor.css';
 
 function OptimizeContent() {
-  const [allCards, setAllCards] = useState<Array<{ id: string; cardName: string; bank: string }>>([]);
+  const statementId = useSearchParams().get('statement');
+  const [allCards, setAllCards] = useState<Array<{ id: string; cardName: string; bank: string; last4?: string }>>([]);
   const [cardSearch, setCardSearch] = useState('');
-  const filteredCards = allCards.filter(c => `${c.cardName} ${c.bank}`.toLowerCase().includes(cardSearch.toLowerCase()));
+  const filteredCards = allCards.filter(c => `${c.cardName} ${c.bank} ${c.last4 ?? ''}`.toLowerCase().includes(cardSearch.trim().toLowerCase()));
   const [selectedCardId, setSelectedCardId] = useState('');
+  const selectedCard = allCards.find(c => c.id === selectedCardId);
+  const [walletState, setWalletState] = useState<'loading' | 'ready' | 'sign-in' | 'error'>('loading');
+  const [walletAttempt, setWalletAttempt] = useState(0);
+  const [statementMissing, setStatementMissing] = useState(false);
   const [evidence, setEvidence] = useState<ReturnType<typeof calculateAdvisor> | null>(null);
   const [bookingId, setBookingId] = useState('');
   const points = evidence?.balance.points ?? null;
@@ -27,15 +33,33 @@ function OptimizeContent() {
 
   useEffect(() => {
     let active = true;
-    authedFetch('/api/cockpit/summary').then(async res => { if (!res.ok) throw new Error(); return res.json(); })
-      .then(data => { if (active) { setAllCards(data.cards); setSelectedCardId(data.cards[0]?.id ?? ''); if (!data.cards.length) setAiAdvice('No wallet cards yet. Add a card to check redemption readiness.'); } })
-      .catch(() => { if (active) setAiAdvice('We could not load your wallet. Please retry.'); });
+    setWalletState('loading');
+    setStatementMissing(false);
+    setAllCards([]);
+    setSelectedCardId('');
+    const query = statementId ? `?statement=${encodeURIComponent(statementId)}` : '';
+    authedFetch(`/api/cockpit/summary${query}`)
+      .then(async res => {
+        if (!active) return;
+        if (res.status === 401) { setWalletState('sign-in'); return; }
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (!active) return;
+        if (!Array.isArray(data.cards)) throw new Error();
+        setAllCards(data.cards);
+        setSelectedCardId(statementId ? (data.statementCardId ?? '') : (data.cards[0]?.id ?? ''));
+        setStatementMissing(Boolean(statementId && !data.statementCardId));
+        setWalletState('ready');
+      })
+      .catch(() => { if (active) setWalletState('error'); });
     return () => { active = false; };
-  }, []);
+  }, [statementId, walletAttempt]);
   useEffect(() => {
+    setAiAdvice('');
+    setEvidence(null);
+    setAiLoading(Boolean(selectedCardId));
     if (!selectedCardId) return;
     let active = true;
-    setAiLoading(true); setAiAdvice(''); setEvidence(null);
     authedFetch('/api/claude/redemption', { method: 'POST', body: JSON.stringify({ walletCardId: selectedCardId, ...(bookingId ? { bookingId } : {}) }) })
       .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Redemption evidence could not be loaded. Please retry.'); return data; })
       .then(data => { if (active) { setEvidence(data); setAiAdvice(data.advice); } })
@@ -69,19 +93,23 @@ function OptimizeContent() {
 
                 {/* Card selector with search */}
                 <div>
-                  <label className="text-[10px] font-mono uppercase tracking-widest text-ink-400 mb-1.5 block">
+                  <label htmlFor="optimizer-wallet-card" className="text-[10px] font-mono uppercase tracking-widest text-ink-400 mb-1.5 block">
                     Select your card
                   </label>
                   <input
                     type="text"
+                    aria-label="Search wallet cards"
+                    disabled={walletState !== 'ready' || !allCards.length}
                     value={cardSearch}
                     onChange={e => setCardSearch(e.target.value)}
                     placeholder="Search card or bank..."
                     style={{ width: '100%', minHeight: 44, padding: '8px 12px', marginBottom: 6, background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 13, color: 'var(--text)', outline: 'none' }}
                   />
                   <select
+                    id="optimizer-wallet-card"
                     value={selectedCardId}
-                    onChange={(e) => { setSelectedCardId(e.target.value); setAiAdvice(''); }}
+                    disabled={walletState !== 'ready' || !allCards.length}
+                    onChange={(e) => { setSelectedCardId(e.target.value); setStatementMissing(false); }}
                     style={{
                       width: '100%',
                       minHeight: 44,
@@ -102,10 +130,18 @@ function OptimizeContent() {
                       maxWidth: '100%',
                     }}
                   >
-                    {filteredCards.map((c) => (
-                      <option key={c.id} value={c.id}>{c.cardName}</option>
+                    <option value="" disabled>{walletState === 'loading' ? 'Loading your wallet…' : 'Choose a wallet card'}</option>
+                    {(selectedCard && !filteredCards.includes(selectedCard) ? [selectedCard, ...filteredCards] : filteredCards).map((c) => (
+                      <option key={c.id} value={c.id}>{c.cardName}{c.last4 ? ` · ${c.last4}` : ''}</option>
                     ))}
                   </select>
+                  <div className="mt-2 text-sm" aria-live="polite">
+                    {walletState === 'sign-in' && <Link className="underline" href={`/login?next=${encodeURIComponent(statementId ? `/optimize?statement=${encodeURIComponent(statementId)}` : '/optimize')}`}>Sign in to load your wallet</Link>}
+                    {walletState === 'error' && <>We couldn’t load your wallet. <button type="button" className="underline" onClick={() => setWalletAttempt(n => n + 1)}>Try again</button></>}
+                    {walletState === 'ready' && !allCards.length && <>No cards in your wallet yet. <Link className="underline" href="/dashboard">Open My Wallet to add a card</Link>.</>}
+                    {walletState === 'ready' && allCards.length > 0 && statementMissing && <p>We couldn’t find the imported card in your wallet. Choose a saved card or <Link className="underline" href="/upload-statement">return to statement upload</Link>.</p>}
+                    {walletState === 'ready' && allCards.length > 0 && !filteredCards.length && <p>No cards match your search.</p>}
+                  </div>
                 </div>
 
                 <div><label className="text-[10px] font-mono uppercase tracking-widest text-ink-400">Owned wallet balance</label><p className="font-display text-xl text-copper-300">{aiLoading ? 'Loading…' : points === null ? 'Balance not confirmed' : points.toLocaleString('en-IN')}</p><p className="text-xs text-ink-400">{evidence ? `${evidence.balance.currency} · ${evidence.balance.source} · ${evidence.balance.observedAt ?? 'date unknown'}` : 'A matching owned wallet card is required.'}</p></div>
@@ -116,7 +152,7 @@ function OptimizeContent() {
               {/* Card preview - hidden on mobile */}
               <div className="hidden sm:flex justify-center">
                 <div style={{ width: '80%', maxWidth: 280 }}>
-                  <CreditCard3D variant='obsidian' name={allCards.find(c => c.id === selectedCardId)?.cardName ?? 'Your card'} bank={allCards.find(c => c.id === selectedCardId)?.bank ?? ''} tagline='' />
+                  <CreditCard3D variant='obsidian' name={selectedCard?.cardName ?? 'Your card'} bank={selectedCard?.bank ?? ''} tagline='' />
                 </div>
               </div>
             </aside>

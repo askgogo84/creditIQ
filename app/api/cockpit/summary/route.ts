@@ -43,7 +43,11 @@ export async function GET(req: NextRequest) {
   if (!gate.ok) return gate.res
 
   try {
+    const requestedStatementId = new URL(req.url).searchParams.get('statement');
     const portfolio = await loadDecisionPortfolio(gate.userId)
+    const statementCard = requestedStatementId
+      ? portfolio.find(card => card.statementImportId === requestedStatementId)
+      : undefined
     const cards = portfolio.map(card => {
       const readiness = redemptionReadiness(card)
       const catalogue = SEED_CARDS.find(c => c.id === readiness.cardId)
@@ -74,6 +78,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       cards,
+      ...(requestedStatementId ? { statementCardId: statementCard ? walletCardKey(statementCard) : null } : {}),
       availability: cards.some(card => card.points === null) ? 'partial' : 'available',
       walletValuation: { state: 'unavailable', valueInr: null, reason: 'Value depends on the redemption and booking.' },
       summary: {

@@ -119,7 +119,7 @@ export function MembershipModal({ user, onClose, onPurchased }: Props) {
         />
 
         {msg ? (
-          <div style={{ marginTop: 14, padding: '11px 13px', borderRadius: 11, background: 'var(--surface-2, #fff)', border: '1px solid var(--line-strong)', fontSize: 13, color: 'var(--ink)' }}>
+          <div role="status" style={{ marginTop: 14, padding: '11px 13px', borderRadius: 11, background: 'var(--surface-2, #fff)', border: '1px solid var(--line-strong)', fontSize: 13, color: 'var(--ink)' }}>
             {msg}
           </div>
         ) : null}

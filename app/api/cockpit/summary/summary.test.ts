@@ -19,6 +19,7 @@ beforeEach(() => {
   portfolio.mockReset().mockResolvedValue([
     {
       source: 'statement',
+      statementImportId: 'statement-A',
       bank: 'HDFC',
       cardName: 'HDFC Infinia Metal Edition',
       last4: '4412',
@@ -51,6 +52,17 @@ describe('cockpit summary', () => {
     const res = await GET(new Request('http://localhost/api/cockpit/summary') as any)
     expect(res.status).toBe(401)
     expect(portfolio).not.toHaveBeenCalled()
+  })
+
+  it('resolves only a statement represented in the authenticated wallet', async () => {
+    const { GET } = await import('./route')
+    const own = await GET(new Request('http://localhost/api/cockpit/summary?statement=statement-A') as any)
+    const wallet = await own.json()
+    expect(wallet.statementCardId).toBe(wallet.cards[0].id)
+    expect(wallet.cards[0]).not.toHaveProperty('statementImportId')
+    const other = await GET(new Request('http://localhost/api/cockpit/summary?statement=statement-B') as any)
+    expect((await other.json()).statementCardId).toBeNull()
+    expect(portfolio).toHaveBeenCalledWith('user-A')
   })
 
   it('derives totals and provenance from the authenticated wallet only', async () => {
