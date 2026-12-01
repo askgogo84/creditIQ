@@ -15,11 +15,9 @@ export type DecisionWalletCard = {
   // True when an AA-linked balance was combined with a named statement/manual
   // identity for the same bank + last4. The name is never guessed from AA alone.
   linkedBalanceMerged: boolean
-  statementImportId?: string
 }
 
 type StatementRow = {
-  id?: string
   bank?: string | null
   card_name?: string | null
   card_last4?: string | null
@@ -132,7 +130,6 @@ export function buildDecisionPortfolio(input: DecisionPortfolioInput): DecisionW
     if (current?.source === 'statement' && (observed.get(key) ?? 0) >= rowTime) continue
     map.set(key, {
       source: 'statement', bank, cardName, last4,
-      statementImportId: row.id,
       points: safePoints(row.points_balance),
       pointsCurrency: clean(row.points_currency) || 'Points',
       verified: row.self_entered !== true && safePoints(row.points_balance) !== null,
@@ -188,8 +185,26 @@ function service() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
+    {
+      auth: { persistSession: false },
+      global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+    },
   )
+}
+
+const statementColumns = 'bank, card_name, card_last4, points_balance, points_currency, self_entered, statement_date, imported_at'
+
+/** Resolve the saved snapshot directly, before wallet deduplication or balance merging. */
+export async function loadDecisionStatementCard(userId: string, statementId: string): Promise<DecisionWalletCard | null> {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(statementId)) return null
+  const { data, error } = await service().from('statement_imports')
+    .select(statementColumns)
+    .eq('user_id', userId)
+    .eq('id', statementId)
+    .maybeSingle()
+  if (error) throw new Error('Saved statement unavailable')
+  if (!data) return null
+  return buildDecisionPortfolio({ statements: [data], manual: [], linked: [] })[0] ?? null
 }
 
 /** Owner-scoped server read. Never accepts a user id from an unverified request body. */
@@ -197,7 +212,7 @@ export async function loadDecisionPortfolio(userId: string): Promise<DecisionWal
   const sb = service()
   const [stmt, manual, consents] = await Promise.all([
     sb.from('statement_imports')
-      .select('id, bank, card_name, card_last4, points_balance, points_currency, self_entered, statement_date, imported_at')
+      .select(statementColumns)
       .eq('user_id', userId)
       .order('imported_at', { ascending: false }),
     sb.from('manual_cards')

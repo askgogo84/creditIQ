@@ -23,6 +23,7 @@ function OptimizeContent() {
   const selectedCard = allCards.find(c => c.id === selectedCardId);
   const [walletState, setWalletState] = useState<'loading' | 'ready' | 'sign-in' | 'error'>('loading');
   const [walletAttempt, setWalletAttempt] = useState(0);
+  const [statementCardId, setStatementCardId] = useState<string | null>(null);
   const [statementMissing, setStatementMissing] = useState(false);
   const [evidence, setEvidence] = useState<ReturnType<typeof calculateAdvisor> | null>(null);
   const [bookingId, setBookingId] = useState('');
@@ -30,15 +31,17 @@ function OptimizeContent() {
   const capturedHotels = usableHotels().filter(h => h.programme_id === 'accor-all');
   const [aiAdvice, setAiAdvice] = useState<string>('');
   const [aiLoading, setAiLoading] = useState(false);
+  const selectedStatementId = selectedCardId === statementCardId ? statementId : null;
 
   useEffect(() => {
     let active = true;
     setWalletState('loading');
+    setStatementCardId(null);
     setStatementMissing(false);
     setAllCards([]);
     setSelectedCardId('');
     const query = statementId ? `?statement=${encodeURIComponent(statementId)}` : '';
-    authedFetch(`/api/cockpit/summary${query}`)
+    authedFetch(`/api/cockpit/summary${query}`, { cache: 'no-store' })
       .then(async res => {
         if (!active) return;
         if (res.status === 401) { setWalletState('sign-in'); return; }
@@ -47,8 +50,12 @@ function OptimizeContent() {
         if (!active) return;
         if (!Array.isArray(data.cards)) throw new Error();
         setAllCards(data.cards);
-        setSelectedCardId(statementId ? (data.statementCardId ?? '') : (data.cards[0]?.id ?? ''));
-        setStatementMissing(Boolean(statementId && !data.statementCardId));
+        const importedCardId = statementId && data.cards.some((card: { id: string }) => card.id === data.statementCardId)
+          ? data.statementCardId
+          : null;
+        setStatementCardId(importedCardId);
+        setSelectedCardId(statementId ? (importedCardId ?? '') : (data.cards[0]?.id ?? ''));
+        setStatementMissing(Boolean(statementId && !importedCardId));
         setWalletState('ready');
       })
       .catch(() => { if (active) setWalletState('error'); });
@@ -60,13 +67,20 @@ function OptimizeContent() {
     setAiLoading(Boolean(selectedCardId));
     if (!selectedCardId) return;
     let active = true;
-    authedFetch('/api/claude/redemption', { method: 'POST', body: JSON.stringify({ walletCardId: selectedCardId, ...(bookingId ? { bookingId } : {}) }) })
+    authedFetch('/api/claude/redemption', {
+      method: 'POST',
+      body: JSON.stringify({
+        walletCardId: selectedCardId,
+        ...(bookingId ? { bookingId } : {}),
+        ...(selectedStatementId ? { statementId: selectedStatementId } : {}),
+      }),
+    })
       .then(async res => { const data = await res.json(); if (!res.ok) throw new Error(data.error || 'Redemption evidence could not be loaded. Please retry.'); return data; })
       .then(data => { if (active) { setEvidence(data); setAiAdvice(data.advice); } })
       .catch(error => { if (active) setAiAdvice(error.message); })
       .finally(() => { if (active) setAiLoading(false); });
     return () => { active = false; };
-  }, [selectedCardId, bookingId]);
+  }, [selectedCardId, bookingId, selectedStatementId]);
 
   return (
     <main className="min-h-screen redemption-advisor" style={{ overflowX: 'hidden' }}>
