@@ -7,6 +7,7 @@ import { allowedOrigin, connectorEnabled, rateGate } from './guard'
 import { linkedUser, oauthConfig, walletScope } from './auth'
 import { createPublicServer } from './server'
 import { catalogueTools, walletComparison, type Context } from './tools'
+import { dedupeLiveCatalogue } from './catalogue'
 
 const ctx: Context = { cards: SEED_CARDS, channel: 'claude', source: 'curated_snapshot', today: '2026-11-29' }
 const budget = { monthlySpendInr: 50_000, spending: { groceries: 15000, dining: 5000, travel: 10000 } }
@@ -79,12 +80,104 @@ describe('public CreditIQ catalogue', () => {
   })
 
   it('decodes live JSON fields and withholds a conflicting forex placeholder', () => {
+    // A card with NO issuer snapshot: the live 0 is a placeholder, so it must read as unknown.
     const item = { ...SEED_CARDS.find(card => card.slug === 'hdfc-infinia')!,
+      slug: 'fixture-premium-travel', name: 'Fixture Premium Travel',
       lounges: '[{"type":"international","network":"Priority Pass","visits_per_year":4}]',
       forex_markup_percent: 0 } as unknown as typeof SEED_CARDS[number]
     const data = { ...ctx, source: 'live_catalogue' as const, cards: [item] }
     expect(catalogueTools.find_travel_card.run({ internationalLoungeRequired: true, limit: 3 }, data)).toMatchObject({
       status: 'ok', cards: [{ forexMarkupPercent: null, lounges: [{ scope: 'international', visitsPerYear: 4 }] }],
+    })
+  })
+
+  it('collapses duplicate live rows the way the website already does', () => {
+    const infinia = SEED_CARDS.find(card => card.slug === 'hdfc-infinia')!
+    const metal = { ...infinia, id: 'metal-row', slug: 'hdfc-infinia-metal', name: 'HDFC Bank Infinia Credit Card Metal Edition' }
+    const twin = { ...infinia, id: 'second-row' }
+    const loneAlias = { ...SEED_CARDS[1], id: 'alone', slug: 'amazon-pay-icici' }
+    const kept = dedupeLiveCatalogue([infinia, metal, twin, loneAlias].map(card => ({ ...card })) as typeof SEED_CARDS)
+    // the declared alias is dropped beside its canonical row; the same-slug twin is dropped;
+    // an alias whose canonical row is absent is kept, because it is the only record of that card
+    expect(kept.map(card => card.slug)).toEqual(['hdfc-infinia', 'amazon-pay-icici'])
+    const live = { ...ctx, today: '2026-12-16', source: 'live_catalogue' as const, cards: kept }
+    expect(catalogueTools.search_credit_cards.run({ query: 'infinia', limit: 5 }, live)).toMatchObject({
+      cards: [{ slug: 'hdfc-infinia' }],
+    })
+    expect((catalogueTools.search_credit_cards.run({ query: 'infinia', limit: 5 }, live).cards as unknown[]).length).toBe(1)
+
+    // an alias declared by an issuer snapshot collapses too: one Emeralde, carrying the verified terms
+    const emeralde = SEED_CARDS.find(card => card.slug === 'icici-emeralde')!
+    const pmTwin = { ...emeralde, id: 'pm-row', slug: 'icici-emeralde-private-metal', name: 'ICICI Bank Emeralde Private Metal Credit Card' }
+    const both = dedupeLiveCatalogue([emeralde, pmTwin] as typeof SEED_CARDS)
+    expect(both.map(card => card.slug)).toEqual(['icici-emeralde'])
+    expect(catalogueTools.search_credit_cards.run({ query: 'emeralde', limit: 5 }, { ...live, cards: both })).toMatchObject({
+      cards: [{ slug: 'icici-emeralde', forexMarkupPercent: 2, annualFeeInr: 12499, evidenceType: 'issuer_published_snapshot' }],
+    })
+  })
+
+  it('answers the travel query that returned nothing on 16 Dec 2026', () => {
+    // Live connector, 16 Dec 2026: international lounge + forex <= 2% returned
+    // insufficient_evidence with zero cards, because every premium card's forex was null.
+    const live = { ...ctx, today: '2026-12-16', source: 'live_catalogue' as const,
+      cards: SEED_CARDS.map(card => ({ ...card, last_verified: '2026-06-01' })) }
+    const result = catalogueTools.find_travel_card.run({ internationalLoungeRequired: true, maxForexMarkupPercent: 2, limit: 8 }, live)
+    expect(result.status).toBe('ok')
+    const cards = result.cards as { slug: string; forexMarkupPercent: number; freshness: string; lounges: unknown[] }[]
+    expect(cards.length).toBeGreaterThan(3)
+    for (const card of cards) {
+      expect(card.forexMarkupPercent).toBeLessThanOrEqual(2)
+      expect(card.lounges.length).toBeGreaterThan(0)
+    }
+    // verified evidence ranks ahead of the stale catalogue
+    expect(cards[0].freshness).toBe('dated')
+  })
+
+  it('corrects the catalogue where the issuer disagrees, and withholds what it could not confirm', () => {
+    const live = { ...ctx, today: '2026-12-16', source: 'live_catalogue' as const }
+    const one = (card: string) => (catalogueTools.check_card_benefits.run({ card }, live).cards as Record<string, unknown>[])[0]
+    // the connector told users this ₹30,000 card was free
+    expect(one('axis-magnus-burgundy')).toMatchObject({ annualFeeInr: 30000, annualFeeWaiverSpendInr: 3000000,
+      forexMarkupPercent: 2, evidenceType: 'issuer_published_snapshot', freshness: 'dated' })
+    // catalogue said 1.8%; IndusInd's MITC rate for cards not named individually is 3.5%
+    expect(one('indusind-pinnacle')).toMatchObject({ forexMarkupPercent: 3.5, annualFeeInr: 0,
+      joiningFeeInr: null, disputedOrUnverifiedFields: expect.arrayContaining(['joining_fee_inr']),
+      lounges: [{ scope: 'international', network: 'Priority Pass', visitsPerQuarter: 1 }] })
+    // IDFC's own pages say both 0% and 1.5%: unknown, and never back-filled from the catalogue
+    expect(one('idfc-first-wealth')).toMatchObject({ forexMarkupPercent: null,
+      disputedOrUnverifiedFields: expect.arrayContaining(['forex_markup_percent']) })
+  })
+
+  it('retires a card the issuer has discontinued', () => {
+    const live = { ...ctx, today: '2026-12-16', source: 'live_catalogue' as const }
+    const found = catalogueTools.search_credit_cards.run({ query: 'vistara', limit: 8 }, live).cards as { slug: string }[]
+    expect(found.map(card => card.slug)).not.toContain('axis-vistara-infinite')
+    const travel = catalogueTools.find_travel_card.run({ internationalLoungeRequired: false, limit: 8 }, live).cards as { slug: string }[]
+    expect(travel.map(card => card.slug)).not.toContain('axis-vistara-infinite')
+    // a direct lookup still answers, and says so
+    expect(catalogueTools.check_card_benefits.run({ card: 'axis-vistara-infinite' }, live)).toMatchObject({
+      cards: [{ slug: 'axis-vistara-infinite', status: 'legacy_or_inactive',
+        conditions: expect.arrayContaining([expect.stringContaining('DISCONTINUED')]) }],
+    })
+  })
+
+  it('lets a dated issuer snapshot outrank a stale live row in every tool, not only compare', () => {
+    // The live failure this guards: Infinia was verified against HDFC (2% forex), yet
+    // search and find_travel_card returned the stale row with forex "disputed" -> null,
+    // so a 2%-forex query found nothing.
+    const stale = { ...SEED_CARDS.find(card => card.slug === 'hdfc-infinia')!,
+      forex_markup_percent: 0, last_verified: '2026-06-01' } as unknown as typeof SEED_CARDS[number]
+    const live = { ...ctx, today: '2026-12-16', source: 'live_catalogue' as const, cards: [stale] }
+    const verified = { slug: 'hdfc-infinia', forexMarkupPercent: 2, freshness: 'dated', lastVerified: '2026-11-29',
+      evidenceType: 'issuer_published_snapshot', disputedOrUnverifiedFields: [] }
+    expect(catalogueTools.search_credit_cards.run({ query: 'infinia', limit: 3 }, live)).toMatchObject({ cards: [verified] })
+    expect(catalogueTools.find_travel_card.run({ maxForexMarkupPercent: 2, internationalLoungeRequired: false, limit: 3 }, live)).toMatchObject({
+      status: 'ok', cards: [verified],
+    })
+    // ...and the snapshot only counts while it is dated. Past 180 days it stops outranking anything.
+    const later = { ...live, today: '2027-06-30' }
+    expect(catalogueTools.search_credit_cards.run({ query: 'infinia', limit: 3 }, later)).toMatchObject({
+      cards: [{ slug: 'hdfc-infinia', freshness: 'stale', evidenceType: 'creditiq_catalogue' }],
     })
   })
 

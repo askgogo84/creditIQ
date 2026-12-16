@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { calculateAnnualValue, DEFAULT_SPEND_MIX } from '@/lib/engine'
 import { CARD_ISSUER_COMPARISON } from '@/lib/data/card-issuer-comparison'
+import { CARD_ISSUER_TRAVEL_TERMS, type VerifiedTravelTerms } from '@/lib/data/card-issuer-travel-terms'
 import { CARD_POINT_VALUES } from '@/lib/data/point-values'
 import { isFieldUnknown, isFieldUnverified } from '@/lib/data/unverified-cards'
 import { getApplyUrl } from '@/lib/affiliate'
@@ -138,11 +139,49 @@ function resolveIssuerTerms(ctx: Context, query: string, match: ReturnType<typeo
 }
 
 function describeIssuerTerms(terms: IssuerTerms, ctx: Context) {
-  const { names, catalogueAliases, ...evidence } = terms
+  const { names, catalogueAliases, lounges, ...evidence } = terms as IssuerTerms & { lounges?: unknown }
   return {
     ...evidence, evidenceType: 'issuer_published_snapshot', freshness: 'dated',
     creditIqUrl: link(cardPath(terms.slug), ctx.channel),
   }
+}
+
+/** A dated issuer-published snapshot for this exact catalogue slug or one of its declared aliases. */
+function issuerTermsForSlug(slug: string, today: string) {
+  return CARD_ISSUER_COMPARISON.find(entry =>
+    (entry.slug === slug || (entry.catalogueAliases as readonly string[]).includes(slug)) &&
+    recordAge(entry.lastVerified, today) === 'dated')
+}
+
+/** Issuer-verified fees, forex and lounges for a premium/travel card, while dated. */
+function travelTermsForSlug(slug: string, today: string): VerifiedTravelTerms | undefined {
+  return CARD_ISSUER_TRAVEL_TERMS.find(entry =>
+    (entry.slug === slug || entry.catalogueAliases.includes(slug)) && recordAge(entry.lastVerified, today) === 'dated')
+}
+
+// A discontinuation stated by the issuer stays true after the snapshot ages, so this is not date-gated.
+const issuerDiscontinued = new Set(CARD_ISSUER_TRAVEL_TERMS.filter(entry => entry.currentStatus === 'discontinued').map(entry => entry.slug))
+
+type SnapshotLounge = {
+  scope: 'domestic' | 'international'; network: string
+  visitsPerYear: number | null; visitsPerQuarter: number | null; unlimited: boolean; sourceUrl: string
+}
+
+/** Issuer-verified lounge entitlements, when the snapshot records them; undefined means "fall back to the catalogue". */
+function snapshotLounges(terms: IssuerTerms | VerifiedTravelTerms | undefined, type?: z.infer<typeof scope>) {
+  const recorded = (terms as { lounges?: readonly SnapshotLounge[] } | undefined)?.lounges
+  if (!recorded) return undefined
+  return recorded.filter(lounge => !type || lounge.scope === type).map(lounge => ({
+    scope: lounge.scope,
+    network: safeLabel(lounge.network, 60),
+    visitsPerYear: lounge.visitsPerYear,
+    visitsPerQuarter: lounge.visitsPerQuarter,
+    spendRequired: null,
+    spendThresholdInr: null,
+    recordedUnlimited: lounge.unlimited,
+    issuerConfirmationRequired: true,
+    sourceUrl: sourceUrl(lounge.sourceUrl),
+  }))
 }
 
 function numeric(card: CreditCard, field: keyof CreditCard) {
@@ -151,11 +190,51 @@ function numeric(card: CreditCard, field: keyof CreditCard) {
 }
 
 function available(card: CreditCard) {
-  return card.active && ![card.name, card.best_for, card.welcome_benefit_description, ...storedArray<string>(card.highlights)]
+  return card.active && !issuerDiscontinued.has(card.slug) && ![card.name, card.best_for, card.welcome_benefit_description, ...storedArray<string>(card.highlights)]
     .some(value => typeof value === 'string' && /\bdiscontinued\b|\bclosed to new applicants\b|\bno longer issued\b/i.test(value))
 }
 
 function describe(card: CreditCard, ctx: Context) {
+  // A dated issuer-published snapshot outranks the catalogue row. Before this, only
+  // compare_credit_cards consulted it, so a card verified against the issuer still
+  // came back from search and find_travel_card as a stale row with a "disputed"
+  // forex markup — the verified value was in the codebase and never reached the user.
+  const terms = issuerTermsForSlug(card.slug, ctx.today)
+  if (terms) {
+    return {
+      ...describeIssuerTerms(terms, ctx),
+      status: available(card) ? 'listed' : 'legacy_or_inactive',
+      disputedOrUnverifiedFields: [] as string[],
+    }
+  }
+  const catalogue = describeCatalogue(card, ctx)
+  const travel = travelTermsForSlug(card.slug, ctx.today)
+  if (!travel) return catalogue
+  // Verified fields replace the catalogue row. A field the issuer check could not confirm
+  // is reported as unknown — never back-filled from the catalogue, which is what was wrong.
+  // Reward currency and base earn were not part of this check, so their catalogue
+  // treatment (including any existing dispute) carries through unchanged.
+  const notChecked = catalogue.disputedOrUnverifiedFields.filter(field => field === 'base_reward_rate' || field === 'reward_currency')
+  return {
+    ...catalogue,
+    name: safeLabel(travel.name),
+    issuer: safeLabel(travel.issuer),
+    status: available(card) ? 'listed' : 'legacy_or_inactive',
+    annualFeeInr: travel.annualFeeInr,
+    joiningFeeInr: travel.joiningFeeInr,
+    annualFeeWaiverSpendInr: travel.annualFeeWaiverSpendInr,
+    forexMarkupPercent: travel.forexMarkupPercent,
+    disputedOrUnverifiedFields: [...travel.unverifiedFields, ...notChecked],
+    lastVerified: travel.lastVerified,
+    freshness: 'dated' as const,
+    issuerProductUrl: sourceUrl(travel.issuerProductUrl),
+    evidenceType: 'issuer_published_snapshot',
+    issuerSourceUrls: travel.issuerSourceUrls.flatMap(url => sourceUrl(url) ?? []),
+    conditions: travel.conditions,
+  }
+}
+
+function describeCatalogue(card: CreditCard, ctx: Context) {
   const apply = getApplyUrl(card)
   const age = recordAge(card.last_verified, ctx.today)
   const fields = ['joining_fee_inr', 'annual_fee_inr', 'fee_waiver_spend_inr', 'base_reward_rate', 'forex_markup_percent', 'reward_currency'] as const
@@ -197,6 +276,16 @@ function loungeDetails(card: CreditCard, type?: z.infer<typeof scope>) {
     recordedUnlimited: /^unlimited\b/i.test(lounge.notes ?? ''),
     issuerConfirmationRequired: true,
   }))
+}
+
+function verifiedSlug(slug: string, today: string) {
+  return Boolean(issuerTermsForSlug(slug, today) || travelTermsForSlug(slug, today))
+}
+
+/** Lounge entitlements for a catalogue card: issuer-verified when the snapshot records them, else the catalogue row. */
+function loungesFor(card: CreditCard, ctx: Context, type?: z.infer<typeof scope>) {
+  return snapshotLounges(issuerTermsForSlug(card.slug, ctx.today), type) ??
+    snapshotLounges(travelTermsForSlug(card.slug, ctx.today), type) ?? loungeDetails(card, type)
 }
 
 function cardError(ctx: Context, resolution: Exclude<ReturnType<typeof resolve>, { card: CreditCard }>) {
@@ -280,8 +369,8 @@ export const catalogueTools = {
     const matches = input.cards.map(name => {
       const match = resolve(ctx, name)
       const terms = resolveIssuerTerms(ctx, name, match)
-      if (terms) return { data: describeIssuerTerms(terms, ctx) }
-      if (match.card) return { data: { ...describe(match.card, ctx), lounges: loungeDetails(match.card) } }
+      if (terms) return { data: { ...describeIssuerTerms(terms, ctx), ...(snapshotLounges(terms) ? { lounges: snapshotLounges(terms) } : {}) } }
+      if (match.card) return { data: { ...describe(match.card, ctx), lounges: loungesFor(match.card, ctx) } }
       return { error: { reason: match.reason, candidates: match.candidates } }
     })
     const cards = matches.flatMap(match => match.data ? [match.data] : [])
@@ -310,9 +399,10 @@ export const catalogueTools = {
     })
     if (match && !match.card) return cardError(ctx, match)
     const cards = (match?.card ? [match.card] : eligible(ctx, input))
-      .filter(card => loungeDetails(card, input.scope).length > 0)
-      .sort((a, b) => (b.last_verified ?? '').localeCompare(a.last_verified ?? ''))
-      .slice(0, input.limit).map(card => ({ ...describe(card, ctx), lounges: loungeDetails(card, input.scope) }))
+      .filter(card => loungesFor(card, ctx, input.scope).length > 0)
+      .sort((a, b) => Number(!verifiedSlug(b.slug, ctx.today)) - Number(!verifiedSlug(a.slug, ctx.today)) ||
+        (b.last_verified ?? '').localeCompare(a.last_verified ?? ''))
+      .slice(0, input.limit).map(card => ({ ...describe(card, ctx), lounges: loungesFor(card, ctx, input.scope) }))
     return result(ctx, '/cards', {
       status: cards.length ? 'ok' : 'insufficient_evidence', cards,
       conditions: 'Issuer, network, airport, terminal, spend windows, guest limits and remaining visits can affect admission.',
@@ -340,7 +430,7 @@ export const catalogueTools = {
         effectiveDate: change.date, category: change.category, sourceUrl: sourceUrl(change.source_url),
         state: change.date > ctx.today ? 'scheduled_change' : 'historical_change',
       }))
-    return result(ctx, cardPath(evidence.slug), { cards: [{ ...evidence, lounges: card && terms?.slug !== 'axis-magnus' ? loungeDetails(card) : [] }], changes,
+    return result(ctx, cardPath(evidence.slug), { cards: [{ ...evidence, lounges: terms?.slug === 'axis-magnus' ? [] : snapshotLounges(terms) ?? (card ? loungesFor(card, ctx) : []) }], changes,
       conditions: 'An empty change list does not establish that benefits are unchanged.' })
   }),
   optimize_redemption: define('Compare credit card redemption options', 'Compare statement credit, catalogue or voucher options and airline transfer ratios where evidence is available. No redemptions or transfers are executed.', z.strictObject({
@@ -384,7 +474,7 @@ export const catalogueTools = {
     maxAnnualFeeInr: currency.optional(), maxForexMarkupPercent: z.number().min(0).max(10).optional(),
     internationalLoungeRequired: z.boolean().default(false), limit,
   }), (input, ctx) => {
-    const cards = eligible(ctx, input).map(card => ({ ...describe(card, ctx), lounges: loungeDetails(card, 'international') }))
+    const cards = eligible(ctx, input).map(card => ({ ...describe(card, ctx), lounges: loungesFor(card, ctx, 'international') }))
       .filter(card => (card.forexMarkupPercent !== null || card.lounges.length > 0) &&
         (!input.internationalLoungeRequired || card.lounges.length > 0) &&
         (input.maxForexMarkupPercent === undefined ||
