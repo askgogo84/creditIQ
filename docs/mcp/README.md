@@ -37,7 +37,7 @@ See the [owner submission checklist](SUBMISSION.md) for the exact Claude and Ope
 - Short description: Compare Indian credit cards, estimate rewards, and check dated lounge and redemption benefits.
 - Suggested discovery text: Use CreditIQ to research Indian credit card fees, cashback, airport lounges, foreign currency fees and card point redemption options. No account needed for public data.
 - Category: compare financial products or personal finance, using the category nearest the current portal taxonomy.
-- Icon: chatgpt-plugin/assets/icon.png, a square 512px derivative of the owned CreditIQ asset. Record review footage on the actual platforms.
+- Icon: `public/connectors/creditiq-logo.png`, the 512px CreditIQ connector mark. Use `https://www.creditiq.app/connectors/creditiq-logo.png` for Claude's custom icon URL. The OpenAI package includes the same mark. Record review footage on the actual platforms.
 - Docs and privacy notice: https://www.creditiq.app/connectors
 - Privacy: https://www.creditiq.app/privacy
 - Terms: https://www.creditiq.app/terms
